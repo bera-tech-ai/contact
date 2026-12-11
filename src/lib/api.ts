@@ -615,8 +615,8 @@ export class BeraHostClient {
     );
   }
 
-  cloneBotDeployment(id: number): Promise<unknown> {
-    return this.post(`/deployments/${id}/clone`);
+  cloneBotDeployment(id: number): Promise<BotDeployment> {
+    return this.post(`/deployments/${id}/clone`, undefined, parseBotDeployment);
   }
 
   // ---- Web deployments (write scope) ----
@@ -688,7 +688,965 @@ export class BeraHostClient {
     );
   }
 
-  listPayments(): Promise<unknown[]> {
-    return this.get('/payments/history', (raw) => (Array.isArray(raw) ? raw : null));
+  listPayments(): Promise<PaymentRecord[]> {
+    return this.get('/payments/history', (raw) =>
+      Array.isArray(raw)
+        ? raw.map(parsePayment).filter((p): p is PaymentRecord => p !== null)
+        : null,
+    );
   }
+
+  /** POST /payments/subscribe {plan, phone} — payments scope (payments.ts:63). */
+  subscribePayment(body: { plan: string; phone: string }): Promise<PaymentSubscribeResult> {
+    return this.post('/payments/subscribe', body, (raw) =>
+      isRecord(raw)
+        ? {
+            message: asString(raw.message) ?? '',
+            transactionId: asNumber(raw.transactionId),
+            plan: asString(raw.plan),
+            amountKes: asNumber(raw.amountKes),
+          }
+        : null,
+    );
+  }
+
+  /** GET /payments/status/{id} — the only honest "did it complete" check. */
+  paymentStatus(id: number): Promise<PaymentStatus> {
+    return this.get(`/payments/status/${id}`, (raw) =>
+      isRecord(raw)
+        ? {
+            id: asNumber(raw.id) ?? 0,
+            status: asString(raw.status) ?? 'unknown',
+            package: asString(raw.package),
+            amountKes: asNumber(raw.amountKes),
+          }
+        : null,
+    );
+  }
+
+  // ---- Bots marketplace (public) ----
+  getBot(id: number): Promise<Bot> {
+    return this.get(`/bots/${id}`, parseBot);
+  }
+
+  // ---- Bot deployment extras (write/read scope) ----
+  /** PUT /deployments/{id}/webhook {webhookUrl, events} (deployments.ts:461). */
+  updateBotWebhook(
+    id: number,
+    body: { webhookUrl?: string; events?: string[] | string },
+  ): Promise<BotDeployment> {
+    return this.request<BotDeployment>(
+      `/deployments/${id}/webhook`,
+      { method: 'PUT', body: JSON.stringify(body) },
+      parseBotDeployment,
+    );
+  }
+
+  /** POST /deployments/{id}/webhook/test (deployments.ts:547). */
+  testBotWebhook(id: number): Promise<{ success: boolean; statusCode: number | null }> {
+    return this.post(`/deployments/${id}/webhook/test`, undefined, (raw) =>
+      isRecord(raw)
+        ? {
+            success: raw.success === true,
+            statusCode: asNumber(raw.statusCode),
+          }
+        : null,
+    );
+  }
+
+  /** POST /deployments/{id}/phone {phone} — digits with country code (deployments.ts:634). */
+  setBotPhone(id: number, phone: string): Promise<{ ok: boolean; phone: string | null; restarted: boolean }> {
+    return this.post(`/deployments/${id}/phone`, { phone }, (raw) =>
+      isRecord(raw)
+        ? {
+            ok: raw.ok === true,
+            phone: asString(raw.phone),
+            restarted: raw.restarted === true,
+          }
+        : null,
+    );
+  }
+
+  /** GET /deployments/{id}/schedule — returns null when no schedule exists (scheduled.ts:21). */
+  getRestartSchedule(id: number): Promise<RestartSchedule | null> {
+    return this.get(`/deployments/${id}/schedule`, (raw) =>
+      raw === null ? null : parseRestartSchedule(raw),
+    );
+  }
+
+  /** PUT /deployments/{id}/schedule {restartTime HH:MM, timezone, isEnabled, note}. */
+  saveRestartSchedule(
+    id: number,
+    body: { restartTime: string; timezone?: string; isEnabled?: boolean; note?: string },
+  ): Promise<{ message: string; nextRestartAt: string | null }> {
+    return this.request(
+      `/deployments/${id}/schedule`,
+      { method: 'PUT', body: JSON.stringify(body) },
+      (raw) =>
+        isRecord(raw)
+          ? {
+              message: asString(raw.message) ?? 'Schedule saved',
+              nextRestartAt: asString(raw.nextRestartAt),
+            }
+          : null,
+    );
+  }
+
+  deleteRestartSchedule(id: number): Promise<{ message: string }> {
+    return this.request(`/deployments/${id}/schedule`, { method: 'DELETE' }, (raw) =>
+      isRecord(raw) && typeof raw.message === 'string'
+        ? { message: raw.message }
+        : { message: 'Schedule removed' },
+    );
+  }
+
+  /** GET /deployments/{id}/logs/search?q&type&since&limit (logsearch.ts:9). */
+  searchBotLogs(
+    id: number,
+    params: { q?: string; type?: string; since?: string; limit?: number } = {},
+  ): Promise<LogSearchResult> {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.type) qs.set('type', params.type);
+    if (params.since) qs.set('since', params.since);
+    if (params.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.get(`/deployments/${id}/logs/search${suffix}`, parseLogSearchResult);
+  }
+
+  /** GET /deployments/{id}/logs/export — plain text (or JSON) fetched as text, never faked. */
+  async exportBotLogs(id: number, format: 'txt' | 'json' = 'txt'): Promise<string> {
+    let res: Response;
+    try {
+      res = await this.doFetch(`${this.baseUrl}/deployments/${id}/logs/export?format=${format}`, {
+        method: 'GET',
+        headers: this.headers(),
+      });
+    } catch {
+      throw new ApiError(0, `Could not reach ${this.baseUrl}. Check the host and your connection.`);
+    }
+    const text = await res.text();
+    if (!res.ok) {
+      let msg = `Request failed (${res.status})`;
+      try {
+        const body = JSON.parse(text) as unknown;
+        if (isRecord(body) && typeof body.error === 'string' && body.error) msg = body.error;
+      } catch {
+        /* keep default */
+      }
+      throw new ApiError(res.status, msg);
+    }
+    return text;
+  }
+
+  // ---- Web deployments (write scope) ----
+  /**
+   * PATCH /web-deployments/{id} {branch?, autoDeploy?} (webDeployments.ts:98).
+   * Returns the deployment plus automationWarning when the webhook could
+   * not be installed (server then leaves autoDeploy off).
+   */
+  updateWebDeployment(
+    id: number,
+    body: { branch?: string; autoDeploy?: boolean },
+  ): Promise<{ deployment: WebDeployment; automationWarning: string | null }> {
+    return this.request(
+      `/web-deployments/${id}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+      (raw) => {
+        const d = parseWebDeployment(raw);
+        if (!d) return null;
+        return {
+          deployment: d,
+          automationWarning: isRecord(raw) ? asString(raw.automationWarning) : null,
+        };
+      },
+    );
+  }
+
+  /** POST /payments/domain {orderId, phone} — pays the KES 134 domain order (payments.ts:74). */
+  payDomain(orderId: number, phone: string): Promise<{ message: string; transactionId: number | null; amountKes: number | null }> {
+    return this.post('/payments/domain', { orderId, phone }, (raw) =>
+      isRecord(raw)
+        ? {
+            message: asString(raw.message) ?? '',
+            transactionId: asNumber(raw.transactionId),
+            amountKes: asNumber(raw.amountKes),
+          }
+        : null,
+    );
+  }
+
+  /** POST /web-deployments/{id}/domains {hostname} — payments scope, Gold only (webDeployments.ts:149). */
+  createDomain(id: number, hostname: string): Promise<DomainOrder> {
+    return this.post(`/web-deployments/${id}/domains`, { hostname }, parseDomainOrder);
+  }
+
+  /** POST /web-deployments/domains/{id}/verify — requires the order paid first. */
+  verifyDomain(orderId: number): Promise<{ verified: boolean; message: string }> {
+    return this.post(`/web-deployments/domains/${orderId}/verify`, undefined, (raw) =>
+      isRecord(raw)
+        ? {
+            verified: raw.verified === true,
+            message: asString(raw.message) ?? asString(raw.error) ?? '',
+          }
+        : null,
+    );
+  }
+
+  // ---- Agent Bera (read/write scope; no GET /:id exists — detail reads the list) ----
+  listAgentBuilds(): Promise<AgentBuild[]> {
+    return this.get('/agent-bera/builds', (raw) =>
+      Array.isArray(raw)
+        ? raw.map(parseAgentBuild).filter((b): b is AgentBuild => b !== null)
+        : null,
+    );
+  }
+
+  /**
+   * POST /agent-bera/builds {prompt, envVars?, useBuiltinDb?, apiUrl?}
+   * (agentBera.ts:93). 202 + build in "planning". Requires an active
+   * subscription (402) and connected GitHub (409 GITHUB_NOT_CONNECTED).
+   * Note: the route reads `useBuiltinDb`, not `builtinDb`.
+   */
+  createAgentBuild(body: {
+    prompt: string;
+    envVars?: Record<string, string>;
+    useBuiltinDb?: boolean;
+    apiUrl?: string;
+  }): Promise<AgentBuild> {
+    return this.post('/agent-bera/builds', body, parseAgentBuild);
+  }
+
+  /** POST /agent-bera/builds/:id/edit {instruction} (agentBera.ts:141). */
+  editAgentBuild(id: number, instruction: string): Promise<AgentBuild> {
+    return this.post(`/agent-bera/builds/${id}/edit`, { instruction }, parseAgentBuild);
+  }
+
+  /** PATCH /agent-bera/builds/:id/env {envVars} (agentBera.ts:177). */
+  updateAgentBuildEnv(id: number, envVars: Record<string, string>): Promise<AgentBuild> {
+    return this.request(
+      `/agent-bera/builds/${id}/env`,
+      { method: 'PATCH', body: JSON.stringify({ envVars }) },
+      parseAgentBuild,
+    );
+  }
+
+  redeployAgentBuild(id: number): Promise<AgentBuild> {
+    return this.post(`/agent-bera/builds/${id}/redeploy`, undefined, parseAgentBuild);
+  }
+
+  retryAgentBuild(id: number): Promise<AgentBuild> {
+    return this.post(`/agent-bera/builds/${id}/retry`, undefined, parseAgentBuild);
+  }
+
+  // ---- API keys (read/write scope) ----
+  listApiKeys(): Promise<ApiKey[]> {
+    return this.get('/api-keys', (raw) =>
+      Array.isArray(raw)
+        ? raw.map(parseApiKey).filter((k): k is ApiKey => k !== null)
+        : null,
+    );
+  }
+
+  /**
+   * POST /api-keys {name, scopes, expiresAt?} (apikeys.ts:44). The raw key
+   * is returned ONCE in `key`; only its hash is stored server-side.
+   * A key cannot be created with broader scopes than the calling key.
+   */
+  createApiKey(body: { name: string; scopes: string[]; expiresAt?: string | null }): Promise<CreatedApiKey> {
+    return this.post('/api-keys', body, parseCreatedApiKey);
+  }
+
+  revokeApiKey(id: number): Promise<{ message: string }> {
+    return this.request(`/api-keys/${id}`, { method: 'DELETE' }, (raw) =>
+      isRecord(raw) && typeof raw.message === 'string'
+        ? { message: raw.message }
+        : { message: 'API key revoked' },
+    );
+  }
+
+  // ---- Support (read/write scope) ----
+  listSupportTickets(): Promise<SupportTicket[]> {
+    return this.get('/support/tickets', (raw) =>
+      Array.isArray(raw)
+        ? raw.map(parseSupportTicket).filter((t): t is SupportTicket => t !== null)
+        : null,
+    );
+  }
+
+  createSupportTicket(body: { subject: string; message: string; priority?: string }): Promise<SupportTicket> {
+    return this.post('/support/tickets', body, parseSupportTicket);
+  }
+
+  getSupportTicketMessages(id: number): Promise<{ ticket: SupportTicket; messages: TicketMessage[] }> {
+    return this.get(`/support/tickets/${id}/messages`, (raw) => {
+      if (!isRecord(raw)) return null;
+      const ticket = parseSupportTicket(raw.ticket);
+      if (!ticket) return null;
+      return {
+        ticket,
+        messages: Array.isArray(raw.messages)
+          ? raw.messages.map(parseTicketMessage).filter((m): m is TicketMessage => m !== null)
+          : [],
+      };
+    });
+  }
+
+  postSupportTicketMessage(id: number, message: string): Promise<TicketMessage> {
+    return this.post(`/support/tickets/${id}/messages`, { message }, parseTicketMessage);
+  }
+
+  // ---- Teams (read/write scope) ----
+  listTeams(): Promise<Team[]> {
+    return this.get('/teams', (raw) =>
+      Array.isArray(raw)
+        ? raw.map(parseTeam).filter((t): t is Team => t !== null)
+        : null,
+    );
+  }
+
+  /** POST /teams {name} — inviteCode is returned only at creation (teams.ts:65). */
+  createTeam(name: string): Promise<{ id: number; name: string; inviteCode: string | null; message: string }> {
+    return this.post('/teams', { name }, (raw) =>
+      isRecord(raw)
+        ? {
+            id: asNumber(raw.id) ?? 0,
+            name: asString(raw.name) ?? name,
+            inviteCode: asString(raw.inviteCode),
+            message: asString(raw.message) ?? '',
+          }
+        : null,
+    );
+  }
+
+  joinTeam(inviteCode: string): Promise<{ message: string }> {
+    return this.post('/teams/join', { inviteCode }, (raw) =>
+      isRecord(raw) && typeof raw.message === 'string'
+        ? { message: raw.message }
+        : { message: 'Joined team' },
+    );
+  }
+
+  removeTeamMember(teamId: number, memberId: number): Promise<{ message: string }> {
+    return this.request(`/teams/${teamId}/members/${memberId}`, { method: 'DELETE' }, (raw) =>
+      isRecord(raw) && typeof raw.message === 'string'
+        ? { message: raw.message }
+        : { message: 'Member removed' },
+    );
+  }
+
+  /** POST /teams/:id/regenerate-invite — owner only; returns the new code once. */
+  regenerateTeamInvite(teamId: number): Promise<{ inviteCode: string | null; message: string }> {
+    return this.post(`/teams/${teamId}/regenerate-invite`, undefined, (raw) =>
+      isRecord(raw)
+        ? {
+            inviteCode: asString(raw.inviteCode),
+            message: asString(raw.message) ?? '',
+          }
+        : null,
+    );
+  }
+
+  // ---- Referrals ----
+  /**
+   * GET /referrals/my (referrals.ts:9). NOTE: the route uses session-only
+   * requireAuth, while openapi.yaml claims API-key access — in practice an
+   * API key gets 401 "Unauthorized". The UI surfaces that honestly.
+   */
+  getMyReferrals(): Promise<ReferralInfo> {
+    return this.get('/referrals/my', parseReferralInfo);
+  }
+
+  /** POST /referrals/apply {referralCode} — same session-only caveat as above. */
+  applyReferral(referralCode: string): Promise<{ message: string }> {
+    return this.post('/referrals/apply', { referralCode }, (raw) =>
+      isRecord(raw) && typeof raw.message === 'string'
+        ? { message: raw.message }
+        : { message: 'Referral applied' },
+    );
+  }
+
+  // ---- GitHub (read scope; connect/disconnect are session-only / OAuth web flows) ----
+  githubStatus(): Promise<GithubStatus> {
+    return this.get('/github/status', parseGithubStatus);
+  }
+
+  listGithubRepos(): Promise<GithubRepo[]> {
+    return this.get('/github/repos', (raw) =>
+      Array.isArray(raw)
+        ? raw.map(parseGithubRepo).filter((r): r is GithubRepo => r !== null)
+        : null,
+    );
+  }
+
+  /** GET /github/repos/branches?fullName=owner/repo — returns {branches: string[]}. */
+  listGithubBranches(fullName: string): Promise<string[]> {
+    return this.get(`/github/repos/branches?fullName=${encodeURIComponent(fullName)}`, (raw) =>
+      isRecord(raw) && Array.isArray(raw.branches)
+        ? raw.branches.filter((b): b is string => typeof b === 'string')
+        : null,
+    );
+  }
+
+  // ---- Leaderboard (public) ----
+  listLeaderboard(): Promise<LeaderboardEntry[]> {
+    return this.get('/leaderboard', (raw) =>
+      Array.isArray(raw)
+        ? raw.map(parseLeaderboardEntry).filter((e): e is LeaderboardEntry => e !== null)
+        : null,
+    );
+  }
+
+  // ---- Marketplace (read/write scope) ----
+  listMarketplaceSubmissions(): Promise<MarketplaceSubmission[]> {
+    return this.get('/marketplace/submissions', (raw) =>
+      Array.isArray(raw)
+        ? raw.map(parseMarketplaceSubmission).filter((s): s is MarketplaceSubmission => s !== null)
+        : null,
+    );
+  }
+
+  /**
+   * POST /marketplace/submit (marketplace.ts:30). platform must be
+   * whatsapp | telegram | discord; name/description/repoUrl/platform required.
+   */
+  submitBot(body: {
+    name: string;
+    description: string;
+    repoUrl: string;
+    platform: string;
+    sessionGuideUrl?: string;
+    sessionPrefix?: string;
+    requiredVars?: Record<string, unknown>;
+    optionalVars?: Record<string, unknown>;
+    startCommand?: string;
+  }): Promise<{ id: number; name: string; status: string; message: string }> {
+    return this.post('/marketplace/submit', body, (raw) =>
+      isRecord(raw)
+        ? {
+            id: asNumber(raw.id) ?? 0,
+            name: asString(raw.name) ?? body.name,
+            status: asString(raw.status) ?? 'pending',
+            message: asString(raw.message) ?? '',
+          }
+        : null,
+    );
+  }
+}
+
+/* ── v1.1.0 additions ─────────────────────────────────────────────── */
+
+export interface ApiKey {
+  id: number;
+  userId: number;
+  name: string;
+  scopes: string[];
+  lastUsed: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+/** POST /api-keys response — `key` is the raw secret, shown once only. */
+export interface CreatedApiKey {
+  id: number;
+  key: string;
+  name: string;
+  scopes: string[];
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export function parseApiKey(raw: unknown): ApiKey | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  return {
+    id,
+    userId: asNumber(raw.userId) ?? 0,
+    name: asString(raw.name) ?? `Key #${id}`,
+    scopes: Array.isArray(raw.scopes)
+      ? raw.scopes.filter((s): s is string => typeof s === 'string')
+      : [],
+    lastUsed: asString(raw.lastUsed),
+    expiresAt: asString(raw.expiresAt),
+    createdAt: asString(raw.createdAt) ?? '',
+  };
+}
+
+export function parseCreatedApiKey(raw: unknown): CreatedApiKey | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  const key = asString(raw.key);
+  if (id === null || key === null) return null;
+  return {
+    id,
+    key,
+    name: asString(raw.name) ?? `Key #${id}`,
+    scopes: Array.isArray(raw.scopes)
+      ? raw.scopes.filter((s): s is string => typeof s === 'string')
+      : [],
+    expiresAt: asString(raw.expiresAt),
+    createdAt: asString(raw.createdAt) ?? '',
+  };
+}
+
+export interface SupportTicket {
+  id: number;
+  userId: number;
+  subject: string;
+  status: string;
+  priority: string;
+  adminReply: string | null;
+  createdAt: string;
+  closedAt: string | null;
+}
+
+export interface TicketMessage {
+  id: number;
+  ticketId: number;
+  userId: number;
+  message: string;
+  isAdmin: boolean;
+  createdAt: string;
+}
+
+export function parseSupportTicket(raw: unknown): SupportTicket | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  return {
+    id,
+    userId: asNumber(raw.userId) ?? 0,
+    subject: asString(raw.subject) ?? `Ticket #${id}`,
+    status: asString(raw.status) ?? 'unknown',
+    priority: asString(raw.priority) ?? 'medium',
+    adminReply: asString(raw.adminReply),
+    createdAt: asString(raw.createdAt) ?? '',
+    closedAt: asString(raw.closedAt),
+  };
+}
+
+export function parseTicketMessage(raw: unknown): TicketMessage | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  return {
+    id,
+    ticketId: asNumber(raw.ticketId) ?? 0,
+    userId: asNumber(raw.userId) ?? 0,
+    message: asString(raw.message) ?? '',
+    isAdmin: raw.isAdmin === true,
+    createdAt: asString(raw.createdAt) ?? '',
+  };
+}
+
+export interface TeamMember {
+  id: number;
+  userId: number;
+  email: string | null;
+  role: string;
+  canDeploy: boolean;
+  canViewLogs: boolean;
+  canManageBilling: boolean;
+  joinedAt: string;
+}
+
+export interface Team {
+  id: number;
+  name: string;
+  ownerId: number;
+  /** Only returned to the owner on a session (non-API-key) request; undefined for API keys. */
+  inviteCode?: string;
+  isOwner: boolean;
+  members: TeamMember[];
+  createdAt: string;
+}
+
+export function parseTeam(raw: unknown): Team | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  return {
+    id,
+    name: asString(raw.name) ?? `Team #${id}`,
+    ownerId: asNumber(raw.ownerId) ?? 0,
+    inviteCode: asString(raw.inviteCode) ?? undefined,
+    isOwner: raw.isOwner === true,
+    members: Array.isArray(raw.members)
+      ? raw.members
+          .filter(isRecord)
+          .map((m) => ({
+            id: asNumber(m.id) ?? 0,
+            userId: asNumber(m.userId) ?? 0,
+            email: asString(m.email),
+            role: asString(m.role) ?? 'member',
+            canDeploy: m.canDeploy === true,
+            canViewLogs: m.canViewLogs === true,
+            canManageBilling: m.canManageBilling === true,
+            joinedAt: asString(m.joinedAt) ?? '',
+          }))
+          .filter((m) => m.id !== 0)
+      : [],
+    createdAt: asString(raw.createdAt) ?? '',
+  };
+}
+
+export interface ReferralReward {
+  id: number;
+  plan: string;
+  durationDays: number;
+  status: string;
+  createdAt: string;
+  claimedAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface ReferralInfo {
+  referralCode: string | null;
+  totalReferrals: number;
+  qualifiedReferrals: number;
+  referrals: { id: number; createdAt: string; qualifiedAt: string | null }[];
+  program: {
+    enabled: boolean;
+    referralsRequired: number;
+    rewardPlan: string;
+    rewardDurationDays: number;
+  } | null;
+  progressTowardReward: number;
+  rewards: ReferralReward[];
+}
+
+export function parseReferralInfo(raw: unknown): ReferralInfo | null {
+  if (!isRecord(raw)) return null;
+  const program = isRecord(raw.program)
+    ? {
+        enabled: raw.program.enabled === true,
+        referralsRequired: asNumber(raw.program.referralsRequired) ?? 0,
+        rewardPlan: asString(raw.program.rewardPlan) ?? '',
+        rewardDurationDays: asNumber(raw.program.rewardDurationDays) ?? 0,
+      }
+    : null;
+  return {
+    referralCode: asString(raw.referralCode),
+    totalReferrals: asNumber(raw.totalReferrals) ?? 0,
+    qualifiedReferrals: asNumber(raw.qualifiedReferrals) ?? 0,
+    referrals: Array.isArray(raw.referrals)
+      ? raw.referrals.filter(isRecord).map((r) => ({
+          id: asNumber(r.id) ?? 0,
+          createdAt: asString(r.createdAt) ?? '',
+          qualifiedAt: asString(r.qualifiedAt),
+        }))
+      : [],
+    program,
+    progressTowardReward: asNumber(raw.progressTowardReward) ?? 0,
+    rewards: Array.isArray(raw.rewards)
+      ? raw.rewards
+          .filter(isRecord)
+          .map((r) => ({
+            id: asNumber(r.id) ?? 0,
+            plan: asString(r.plan) ?? '',
+            durationDays: asNumber(r.durationDays) ?? 0,
+            status: asString(r.status) ?? 'unknown',
+            createdAt: asString(r.createdAt) ?? '',
+            claimedAt: asString(r.claimedAt),
+            expiresAt: asString(r.expiresAt),
+          }))
+          .filter((r) => r.id !== 0)
+      : [],
+  };
+}
+
+export interface PaymentRecord {
+  id: number;
+  payheroTxnId: string | null;
+  phone: string;
+  amountKes: number;
+  package: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface PaymentSubscribeResult {
+  message: string;
+  transactionId: number | null;
+  plan: string | null;
+  amountKes: number | null;
+}
+
+export interface PaymentStatus {
+  id: number;
+  status: string;
+  package: string | null;
+  amountKes: number | null;
+}
+
+export function parsePayment(raw: unknown): PaymentRecord | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  return {
+    id,
+    payheroTxnId: asString(raw.payheroTxnId),
+    phone: asString(raw.phone) ?? '',
+    amountKes: asNumber(raw.amountKes) ?? 0,
+    package: asString(raw.package) ?? '',
+    status: asString(raw.status) ?? 'unknown',
+    createdAt: asString(raw.createdAt) ?? '',
+  };
+}
+
+export interface GithubStatus {
+  connected: boolean;
+  method: string | null;
+  login: string | null;
+  avatarUrl: string | null;
+  userId: string | null;
+}
+
+export interface GithubRepo {
+  id: number;
+  fullName: string;
+  name: string;
+  ownerLogin: string;
+  private: boolean;
+  htmlUrl: string;
+  defaultBranch: string;
+  description: string | null;
+  updatedAt: string | null;
+}
+
+export function parseGithubStatus(raw: unknown): GithubStatus | null {
+  if (!isRecord(raw)) return null;
+  return {
+    connected: raw.connected === true,
+    method: asString(raw.method),
+    login: asString(raw.login),
+    avatarUrl: asString(raw.avatarUrl),
+    userId: raw.userId === null || raw.userId === undefined ? null : String(raw.userId),
+  };
+}
+
+export function parseGithubRepo(raw: unknown): GithubRepo | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  return {
+    id,
+    fullName: asString(raw.fullName) ?? '',
+    name: asString(raw.name) ?? `Repo #${id}`,
+    ownerLogin: asString(raw.ownerLogin) ?? '',
+    private: raw.private === true,
+    htmlUrl: asString(raw.htmlUrl) ?? '',
+    defaultBranch: asString(raw.defaultBranch) ?? 'main',
+    description: asString(raw.description),
+    updatedAt: asString(raw.updatedAt),
+  };
+}
+
+export interface LeaderboardEntry {
+  userId: number;
+  displayName: string;
+  totalBots: number;
+  restartCount: number;
+  healthScore: number;
+}
+
+export function parseLeaderboardEntry(raw: unknown): LeaderboardEntry | null {
+  if (!isRecord(raw)) return null;
+  const userId = asNumber(raw.userId);
+  if (userId === null) return null;
+  return {
+    userId,
+    displayName: asString(raw.displayName) ?? `user${userId}`,
+    totalBots: asNumber(raw.totalBots) ?? 0,
+    restartCount: asNumber(raw.restartCount) ?? 0,
+    healthScore: asNumber(raw.healthScore) ?? 0,
+  };
+}
+
+export interface MarketplaceSubmission {
+  id: number;
+  name: string;
+  description: string;
+  repoUrl: string;
+  platform: string;
+  status: string;
+  adminNote: string | null;
+  createdAt: string;
+}
+
+export function parseMarketplaceSubmission(raw: unknown): MarketplaceSubmission | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  return {
+    id,
+    name: asString(raw.name) ?? `Submission #${id}`,
+    description: asString(raw.description) ?? '',
+    repoUrl: asString(raw.repoUrl) ?? '',
+    platform: asString(raw.platform) ?? '',
+    status: asString(raw.status) ?? 'unknown',
+    adminNote: asString(raw.adminNote),
+    createdAt: asString(raw.createdAt) ?? '',
+  };
+}
+
+export interface RestartSchedule {
+  id: number;
+  deploymentId: number;
+  restartTime: string;
+  timezone: string;
+  isEnabled: boolean;
+  lastRestartAt: string | null;
+  nextRestartAt: string | null;
+  note: string | null;
+}
+
+export function parseRestartSchedule(raw: unknown): RestartSchedule | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  return {
+    id,
+    deploymentId: asNumber(raw.deploymentId) ?? 0,
+    restartTime: asString(raw.restartTime) ?? '',
+    timezone: asString(raw.timezone) ?? 'Africa/Nairobi',
+    isEnabled: raw.isEnabled !== false,
+    lastRestartAt: asString(raw.lastRestartAt),
+    nextRestartAt: asString(raw.nextRestartAt),
+    note: asString(raw.note),
+  };
+}
+
+export interface LogSearchResult {
+  query: string;
+  total: number;
+  logs: BotLog[];
+}
+
+export function parseLogSearchResult(raw: unknown): LogSearchResult | null {
+  if (!isRecord(raw)) return null;
+  return {
+    query: asString(raw.query) ?? '',
+    total: asNumber(raw.total) ?? 0,
+    logs: Array.isArray(raw.logs)
+      ? raw.logs.map(parseBotLog).filter((l): l is BotLog => l !== null)
+      : [],
+  };
+}
+
+export interface DomainOrder {
+  id: number;
+  hostname: string;
+  amountKes: number;
+  adminFree: boolean;
+  verificationToken: string | null;
+  message: string;
+}
+
+export function parseDomainOrder(raw: unknown): DomainOrder | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  return {
+    id,
+    hostname: asString(raw.hostname) ?? '',
+    amountKes: asNumber(raw.amountKes) ?? 0,
+    adminFree: raw.adminFree === true,
+    verificationToken: asString(raw.verificationToken),
+    message: asString(raw.message) ?? '',
+  };
+}
+
+/** Agent Bera build — agentBera.ts serialize(): env VALUES never returned, only keys. */
+export interface AgentBuild {
+  id: number;
+  prompt: string;
+  name: string;
+  status: string;
+  error: string | null;
+  plan: string | null;
+  envVarKeys: string[];
+  testResults: unknown;
+  liveCheck: { url?: string | null; ok?: boolean; status?: number | null } | null;
+  buildLog: string | null;
+  parentId: number | null;
+  builtinDb: boolean;
+  apiUrl: string | null;
+  repoUrl: string | null;
+  repoFullName: string | null;
+  webDeploymentId: number | null;
+  deploymentStatus: string | null;
+  publicUrl: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export const AGENT_BUILD_IN_FLIGHT = [
+  'planning',
+  'generating',
+  'testing',
+  'publishing',
+  'deploying',
+  'verifying',
+] as const;
+
+export function parseAgentBuild(raw: unknown): AgentBuild | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  if (id === null) return null;
+  const liveCheck = isRecord(raw.liveCheck)
+    ? {
+        url: asString(raw.liveCheck.url),
+        ok: typeof raw.liveCheck.ok === 'boolean' ? raw.liveCheck.ok : undefined,
+        status: asNumber(raw.liveCheck.status),
+      }
+    : null;
+  return {
+    id,
+    prompt: asString(raw.prompt) ?? '',
+    name: asString(raw.name) ?? `Build #${id}`,
+    status: asString(raw.status) ?? 'unknown',
+    error: asString(raw.error),
+    plan: asString(raw.plan),
+    envVarKeys: Array.isArray(raw.envVarKeys)
+      ? raw.envVarKeys.filter((k): k is string => typeof k === 'string')
+      : [],
+    testResults: raw.testResults ?? null,
+    liveCheck,
+    buildLog: asString(raw.buildLog),
+    parentId: asNumber(raw.parentId),
+    builtinDb: raw.builtinDb === true,
+    apiUrl: asString(raw.apiUrl),
+    repoUrl: asString(raw.repoUrl),
+    repoFullName: asString(raw.repoFullName),
+    webDeploymentId: asNumber(raw.webDeploymentId),
+    deploymentStatus: asString(raw.deploymentStatus),
+    publicUrl: asString(raw.publicUrl),
+    createdAt: asString(raw.createdAt) ?? '',
+    updatedAt: asString(raw.updatedAt),
+  };
+}
+
+/** Web-dashboard greeting (dashboard.tsx greeting()). */
+export function greetingForHour(hour: number): string {
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/** "5m ago", "2h ago", "3d ago" — relative time for recent deployments. */
+export function relativeTime(iso: string | null | undefined, nowMs = Date.now()): string {
+  if (!iso) return 'unknown time';
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return 'unknown time';
+  const diff = Math.max(0, nowMs - t);
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(t).toLocaleDateString();
 }

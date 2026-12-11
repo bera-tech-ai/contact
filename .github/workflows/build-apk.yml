@@ -65,6 +65,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${GITHUB_REF_NAME}" app-release.apk app-release-universal.apk \
-            --title "BeraHost ${GITHUB_REF_NAME}" \
+            --title "BeraHost ${GITHUB_REF_NAME} (ui-v2)" \
             --notes "BeraHost mobile app ${GITHUB_REF_NAME}. app-release.apk is the smaller arm64 build for modern phones; app-release-universal.apk is the fallback for older devices. Not phone-verified yet." \
           || gh release upload "${GITHUB_REF_NAME}" app-release.apk app-release-universal.apk --clobber

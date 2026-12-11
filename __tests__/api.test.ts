@@ -255,3 +255,203 @@ describe('BeraHostClient', () => {
     ]);
   });
 });
+
+describe('v1.1.0 parsers', () => {
+  it('parses API keys and the once-only created key (apikeys.ts)', async () => {
+    const { parseApiKey, parseCreatedApiKey } = await import('../src/lib/api');
+    const k = parseApiKey({
+      id: 4,
+      userId: 2,
+      name: 'Phone',
+      scopes: ['read', 'write'],
+      lastUsed: '2026-12-11T08:00:00.000Z',
+      expiresAt: null,
+      createdAt: '2026-12-01T00:00:00.000Z',
+    });
+    expect(k?.scopes).toEqual(['read', 'write']);
+    expect(k?.lastUsed).toContain('2026-12-11');
+    expect(parseApiKey({ name: 'no id' })).toBeNull();
+    const created = parseCreatedApiKey({
+      id: 5,
+      key: 'bh_test_secret',
+      name: 'Phone',
+      scopes: ['read'],
+      expiresAt: null,
+      createdAt: '2026-12-11T00:00:00.000Z',
+    });
+    expect(created?.key).toBe('bh_test_secret');
+    // No secret without an id + key pair.
+    expect(parseCreatedApiKey({ id: 5 })).toBeNull();
+  });
+
+  it('parses referral info incl. program + rewards (referrals.ts:9)', async () => {
+    const { parseReferralInfo } = await import('../src/lib/api');
+    const r = parseReferralInfo({
+      referralCode: 'ABC123',
+      totalReferrals: 2,
+      qualifiedReferrals: 1,
+      referrals: [{ id: 7, createdAt: '2026-12-01T00:00:00.000Z', qualifiedAt: null }],
+      program: { enabled: true, referralsRequired: 3, rewardPlan: 'starter', rewardDurationDays: 30 },
+      progressTowardReward: 1,
+      rewards: [{ id: 1, plan: 'starter', durationDays: 30, status: 'available', createdAt: '2026-12-10T00:00:00.000Z', claimedAt: null, expiresAt: null }],
+    });
+    expect(r?.referralCode).toBe('ABC123');
+    expect(r?.program?.referralsRequired).toBe(3);
+    expect(r?.rewards[0].status).toBe('available');
+    expect(r?.progressTowardReward).toBe(1);
+  });
+
+  it('parses payment history rows (payments.ts:128)', async () => {
+    const { parsePayment } = await import('../src/lib/api');
+    const p = parsePayment({
+      id: 9,
+      payheroTxnId: 'PH-1',
+      phone: '254712345678',
+      amountKes: 800,
+      package: 'sub:gold',
+      status: 'success',
+      createdAt: '2026-12-10T00:00:00.000Z',
+    });
+    expect(p?.amountKes).toBe(800);
+    expect(p?.package).toBe('sub:gold');
+    expect(p?.status).toBe('success');
+    expect(parsePayment({ amountKes: 1 })).toBeNull();
+  });
+
+  it('parses restart schedules incl. null (no schedule) (scheduled.ts:21)', async () => {
+    const { parseRestartSchedule } = await import('../src/lib/api');
+    const s = parseRestartSchedule({
+      id: 3,
+      deploymentId: 11,
+      restartTime: '03:00',
+      timezone: 'Africa/Nairobi',
+      isEnabled: true,
+      lastRestartAt: null,
+      nextRestartAt: '2026-12-12T00:00:00.000Z',
+      note: 'nightly',
+    });
+    expect(s?.restartTime).toBe('03:00');
+    expect(s?.isEnabled).toBe(true);
+    expect(parseRestartSchedule(null)).toBeNull();
+  });
+
+  it('parses log search results (logsearch.ts:9)', async () => {
+    const { parseLogSearchResult } = await import('../src/lib/api');
+    const r = parseLogSearchResult({
+      query: 'error',
+      total: 1,
+      logs: [{ id: 1, deploymentId: 11, logLine: 'boom', logType: 'error', createdAt: '2026-12-11T00:00:00.000Z' }],
+    });
+    expect(r?.total).toBe(1);
+    expect(r?.logs[0].logLine).toBe('boom');
+  });
+
+  it('parses Agent Bera builds with env keys only, never values (agentBera.ts serialize)', async () => {
+    const { parseAgentBuild } = await import('../src/lib/api');
+    const b = parseAgentBuild({
+      id: 2,
+      prompt: 'A bakery site',
+      name: 'A bakery site',
+      status: 'live',
+      error: null,
+      plan: 'gold',
+      envVarKeys: ['DATABASE_URL'],
+      testResults: null,
+      liveCheck: { url: 'https://x/web/site-1', ok: true },
+      buildLog: 'ok',
+      parentId: null,
+      builtinDb: false,
+      apiUrl: null,
+      repoUrl: 'https://github.com/u/r',
+      repoFullName: 'u/r',
+      webDeploymentId: 76,
+      deploymentStatus: 'running',
+      publicUrl: 'https://berahost-fbeiqtj7.manus.space/web/site-1',
+      createdAt: '2026-12-11T00:00:00.000Z',
+      updatedAt: null,
+    });
+    expect(b?.envVarKeys).toEqual(['DATABASE_URL']);
+    expect(b?.publicUrl).toContain('/web/site-1');
+    expect((b as unknown as Record<string, unknown>).envVars).toBeUndefined();
+  });
+
+  it('parses support tickets, teams, leaderboard, marketplace submissions', async () => {
+    const { parseSupportTicket, parseTeam, parseLeaderboardEntry, parseMarketplaceSubmission } =
+      await import('../src/lib/api');
+    expect(parseSupportTicket({ id: 1, subject: 'Help', status: 'open', priority: 'high', createdAt: '2026-12-11T00:00:00.000Z' })?.priority).toBe('high');
+    const t = parseTeam({ id: 1, name: 'Crew', ownerId: 2, isOwner: true, members: [{ id: 1, userId: 2, role: 'owner', canDeploy: true, canViewLogs: true, canManageBilling: true, joinedAt: '2026-12-11T00:00:00.000Z' }], createdAt: '2026-12-11T00:00:00.000Z' });
+    expect(t?.members).toHaveLength(1);
+    expect(t?.inviteCode).toBeUndefined();
+    expect(parseLeaderboardEntry({ userId: 2, displayName: 'bera', totalBots: 3, restartCount: 1, healthScore: 98 })?.healthScore).toBe(98);
+    expect(parseMarketplaceSubmission({ id: 1, name: 'X', description: 'd', repoUrl: 'https://github.com/u/r', platform: 'whatsapp', status: 'pending', createdAt: '2026-12-11T00:00:00.000Z' })?.status).toBe('pending');
+  });
+
+  it('parses GitHub status/repos and domain orders', async () => {
+    const { parseGithubStatus, parseGithubRepo, parseDomainOrder } = await import('../src/lib/api');
+    expect(parseGithubStatus({ connected: true, method: 'oauth', login: 'bera-tech-ai', avatarUrl: null, userId: '123' })?.login).toBe('bera-tech-ai');
+    expect(parseGithubRepo({ id: 1, fullName: 'bera-tech-ai/x', name: 'x', ownerLogin: 'bera-tech-ai', private: false, htmlUrl: 'https://github.com/bera-tech-ai/x', defaultBranch: 'main', description: null, updatedAt: null })?.defaultBranch).toBe('main');
+    expect(parseDomainOrder({ id: 1, hostname: 'example.com', amountKes: 134, adminFree: false, verificationToken: 'bera-verify-abc', message: 'ok' })?.verificationToken).toBe('bera-verify-abc');
+  });
+
+  it('greeting follows time of day (dashboard.tsx greeting())', async () => {
+    const { greetingForHour, relativeTime } = await import('../src/lib/api');
+    expect(greetingForHour(8)).toBe('Good morning');
+    expect(greetingForHour(13)).toBe('Good afternoon');
+    expect(greetingForHour(20)).toBe('Good evening');
+    const now = Date.parse('2026-12-11T12:00:00.000Z');
+    expect(relativeTime('2026-12-11T11:55:00.000Z', now)).toBe('5m ago');
+    expect(relativeTime('2026-12-11T10:00:00.000Z', now)).toBe('2h ago');
+    expect(relativeTime('2026-12-09T12:00:00.000Z', now)).toBe('2d ago');
+    expect(relativeTime(null)).toBe('unknown time');
+  });
+
+  it('client sends the verified request bodies (env/webhook/schedule/domain/subscribe)', async () => {
+    const calls: { url: string; body: string | undefined; method: string | undefined }[] = [];
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url: String(url), body: init.body as string | undefined, method: init.method });
+      if (String(url).includes('/env')) return new Response(JSON.stringify({ id: 1, status: 'running' }), { status: 200 });
+      if (String(url).includes('/webhook')) return new Response(JSON.stringify({ id: 1, status: 'running' }), { status: 200 });
+      if (String(url).includes('/schedule')) return new Response(JSON.stringify({ message: 'Restart schedule saved', nextRestartAt: '2026-12-12T00:00:00.000Z' }), { status: 200 });
+      if (String(url).includes('/domains')) return new Response(JSON.stringify({ id: 1, hostname: 'example.com', amountKes: 134, adminFree: false, verificationToken: 'bera-verify-abc', message: 'ok' }), { status: 201 });
+      if (String(url).includes('/subscribe')) return new Response(JSON.stringify({ message: 'Payment initiated', transactionId: 42, plan: 'gold', amountKes: 800 }), { status: 200 });
+      return new Response('{}', { status: 200 });
+    });
+    const client = new BeraHostClient({
+      hostUrl: 'https://berahost-fbeiqtj7.manus.space',
+      apiKey: 'k',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await client.updateBotEnv(1, { PREFIX: '!' });
+    await client.updateBotWebhook(1, { webhookUrl: 'https://example.com/hook', events: ['crash'] });
+    await client.saveRestartSchedule(1, { restartTime: '03:00', timezone: 'Africa/Nairobi', isEnabled: true });
+    await client.createDomain(5, 'example.com');
+    await client.subscribePayment({ plan: 'gold', phone: '254712345678' });
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://berahost-fbeiqtj7.manus.space/api/deployments/1/env',
+      'https://berahost-fbeiqtj7.manus.space/api/deployments/1/webhook',
+      'https://berahost-fbeiqtj7.manus.space/api/deployments/1/schedule',
+      'https://berahost-fbeiqtj7.manus.space/api/web-deployments/5/domains',
+      'https://berahost-fbeiqtj7.manus.space/api/payments/subscribe',
+    ]);
+    expect(JSON.parse(calls[0].body!)).toEqual({ envVars: { PREFIX: '!' } });
+    expect(JSON.parse(calls[1].body!)).toEqual({ webhookUrl: 'https://example.com/hook', events: ['crash'] });
+    expect(JSON.parse(calls[2].body!)).toEqual({ restartTime: '03:00', timezone: 'Africa/Nairobi', isEnabled: true });
+    expect(JSON.parse(calls[3].body!)).toEqual({ hostname: 'example.com' });
+    expect(JSON.parse(calls[4].body!)).toEqual({ plan: 'gold', phone: '254712345678' });
+  });
+
+  it('client posts Agent Bera create with useBuiltinDb (agentBera.ts:93)', async () => {
+    let body: unknown;
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ id: 1, prompt: 'A bakery site', name: 'A bakery site', status: 'planning', envVarKeys: [], createdAt: '2026-12-11T00:00:00.000Z' }), { status: 202 });
+    });
+    const client = new BeraHostClient({
+      hostUrl: 'https://berahost-fbeiqtj7.manus.space',
+      apiKey: 'k',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await client.createAgentBuild({ prompt: 'A bakery site', useBuiltinDb: true });
+    expect(body).toEqual({ prompt: 'A bakery site', useBuiltinDb: true });
+  });
+});

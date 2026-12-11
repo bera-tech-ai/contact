@@ -2,6 +2,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { shared } from '../../src/components/styles';
+import { UsageBar } from '../../src/components/kit';
+import { useDeployments } from '../../src/state/useDeployments';
 import {
   ApiError,
   HOSTS,
@@ -19,6 +21,9 @@ export default function ProfileScreen() {
   const [sub, setSub] = useState<SubscriptionStatus | null>(null);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [platform, setPlatform] = useState<PlatformStatus | null>(null);
+  const { deployments } = useDeployments();
+  const botsUsed = deployments.filter((d) => d.kind === 'bot').length;
+  const webUsed = deployments.filter((d) => d.kind === 'web').length;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,10 +112,14 @@ export default function ProfileScreen() {
                   {sub.expiresAt ? ` · Expires ${new Date(sub.expiresAt).toLocaleDateString()}` : ''}
                 </Text>
                 {sub.planDetails ? (
-                  <Text style={[shared.mutedText, { marginTop: 4 }]}>
-                    {sub.planDetails.maxBots} bots · {sub.planDetails.maxWebApps} web apps · KES{' '}
-                    {sub.planDetails.priceKes}/mo
-                  </Text>
+                  <>
+                    <Text style={[shared.mutedText, { marginTop: 4 }]}>
+                      {sub.planDetails.maxBots} bots · {sub.planDetails.maxWebApps} web apps ·
+                      KES {sub.planDetails.priceKes}/mo
+                    </Text>
+                    <UsageBar label="Bots used" used={botsUsed} max={sub.planDetails.maxBots} />
+                    <UsageBar label="Web apps used" used={webUsed} max={sub.planDetails.maxWebApps} />
+                  </>
                 ) : null}
                 {!sub.isActive ? (
                   <Text style={[shared.mutedText, { marginTop: 8 }]}>
@@ -141,6 +150,13 @@ export default function ProfileScreen() {
             </>
           ) : null}
 
+          <Pressable
+            onPress={() => router.push('/more/payments')}
+            style={[shared.outlineButton, { marginTop: 12, alignSelf: 'flex-start' }]}
+          >
+            <Text style={shared.outlineButtonText}>Payments & subscribe</Text>
+          </Pressable>
+
           <Text style={shared.sectionTitle}>Platform status</Text>
           <View style={shared.card}>
             {platform ? (
@@ -161,7 +177,7 @@ export default function ProfileScreen() {
             <Text style={shared.dangerButtonText}>Sign out (clear API key)</Text>
           </Pressable>
           <Text style={[shared.mutedText, { marginTop: 16, textAlign: 'center' }]}>
-            BeraHost app v1.0.0 · Not phone-verified yet.
+            BeraHost app v1.1.0 · Not phone-verified yet.
           </Text>
         </>
       )}

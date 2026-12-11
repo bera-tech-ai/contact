@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { shared } from '../src/components/styles';
@@ -24,7 +24,8 @@ import { useSession } from '../src/state/session';
 export default function DeployNewScreen() {
   const { client } = useSession();
   const router = useRouter();
-  const [kind, setKind] = useState<'bot' | 'web'>('web');
+  const params = useLocalSearchParams<{ kind?: string; botId?: string }>();
+  const [kind, setKind] = useState<'bot' | 'web'>(params.kind === 'bot' ? 'bot' : 'web');
   const [bots, setBots] = useState<Bot[]>([]);
   const [botsLoading, setBotsLoading] = useState(true);
   const [selectedBot, setSelectedBot] = useState<Bot | null>(null);
@@ -40,9 +41,17 @@ export default function DeployNewScreen() {
   useEffect(() => {
     client
       .listBots()
-      .then(setBots)
+      .then((list) => {
+        setBots(list);
+        if (params.botId) {
+          const match = list.find((b) => b.id === Number(params.botId));
+          if (match) setSelectedBot(match);
+        }
+      })
       .catch(() => setBots([]))
       .finally(() => setBotsLoading(false));
+    // Pre-selection params are read once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
 
   useEffect(() => {

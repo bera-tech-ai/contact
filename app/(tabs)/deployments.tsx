@@ -1,22 +1,36 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { DeploymentCard } from '../../src/components/DeploymentCard';
 import { EmptyState } from '../../src/components/EmptyState';
+import { Chip } from '../../src/components/kit';
 import { shared } from '../../src/components/styles';
+import { deploymentName, deploymentSubtitle } from '../../src/lib/api';
 import { colors } from '../../src/lib/theme';
 import { useDeployments } from '../../src/state/useDeployments';
+
+type Filter = 'all' | 'bot' | 'web';
 
 export default function DeploymentsScreen() {
   const router = useRouter();
   const { deployments, loading, error, refresh } = useDeployments();
-  const [refreshing, setRefreshing] = React.useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
 
   async function onRefresh() {
     setRefreshing(true);
     await refresh();
     setRefreshing(false);
   }
+
+  const q = query.trim().toLowerCase();
+  const filtered = deployments.filter((d) => {
+    if (filter !== 'all' && d.kind !== filter) return false;
+    if (!q) return true;
+    const hay = `${deploymentName(d)} ${deploymentSubtitle(d)}`.toLowerCase();
+    return hay.includes(q);
+  });
 
   if (loading && deployments.length === 0) {
     return (
@@ -29,7 +43,7 @@ export default function DeploymentsScreen() {
   return (
     <View style={shared.screen}>
       <FlatList
-        data={deployments}
+        data={filtered}
         keyExtractor={(d) => `${d.kind}-${d.id}`}
         contentContainerStyle={shared.scroll}
         refreshing={refreshing}
@@ -47,12 +61,35 @@ export default function DeploymentsScreen() {
                 <Text style={shared.errorText}>{error}</Text>
               </View>
             ) : null}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+              <Chip label="All" active={filter === 'all'} onPress={() => setFilter('all')} />
+              <Chip label="Bots" active={filter === 'bot'} onPress={() => setFilter('bot')} />
+              <Chip label="Web apps" active={filter === 'web'} onPress={() => setFilter('web')} />
+            </View>
+            <TextInput
+              style={[shared.input, { marginTop: 12 }]}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search by name or repo…"
+              placeholderTextColor={colors.faint}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {filtered.length !== deployments.length ? (
+              <Text style={[shared.mutedText, { marginTop: 8 }]}>
+                Showing {filtered.length} of {deployments.length}.
+              </Text>
+            ) : null}
           </View>
         }
         ListEmptyComponent={
           <EmptyState
-            title="No deployments"
-            body="This host reports no bot or web deployments for this API key. Deploy one, or switch host in Profile."
+            title="No deployments match"
+            body={
+              deployments.length === 0
+                ? 'This host reports no bot or web deployments for this API key. Deploy one, or switch host in Profile.'
+                : 'Try a different search or filter.'
+            }
           />
         }
         renderItem={({ item }) => (
