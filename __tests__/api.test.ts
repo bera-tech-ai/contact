@@ -603,6 +603,25 @@ describe('v1.1.0 parsers', () => {
       'https://berahost-fbeiqtj7.manus.space/api/agent-bera/builds/7/cancel',
     ]);
   });
+
+  it('client publishes a build waiting at its local preview at the right endpoint', async () => {
+    const urls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return new Response(
+        JSON.stringify({ id: 7, prompt: 'A restaurant site', name: 'Restaurant', status: 'publishing', envVarKeys: [], createdAt: '2026-12-11T00:00:00.000Z' }),
+        { status: 202 },
+      );
+    });
+    const client = new BeraHostClient({
+      hostUrl: 'https://berahost-fbeiqtj7.manus.space',
+      apiKey: 'test-key',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    const published = await client.publishAgentBuild(7);
+    expect(published.status).toBe('publishing');
+    expect(urls).toEqual(['https://berahost-fbeiqtj7.manus.space/api/agent-bera/builds/7/publish']);
+  });
 });
 
 describe('v1.1.1 parsers + client (pairing code, GitHub token, redeem)', () => {

@@ -479,6 +479,45 @@ export default function AgentBeraScreen() {
     }
   }
 
+  /** Publish a build waiting at its local preview — same honest 404 handling. */
+  async function sendPublish(build: AgentBuild) {
+    setBusy(true);
+    try {
+      const published = await client.publishAgentBuild(build.id);
+      prevStatusRef.current[published.id] = published.status;
+      setBuilds((prev) => prev.map((b) => (b.id === published.id ? published : b)));
+      append(
+        newMessage('agent', `Publishing ${published.name} now — GitHub first, then deploy. ${statusNarration(published.status)}`, {
+          buildId: published.id,
+          kind: 'build',
+        }),
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) {
+        append(
+          newMessage(
+            'agent',
+            `Publish failed — the server doesn't have the publish endpoint yet. The platform needs a redeploy before preview publishing works; your build is still waiting at "awaiting_preview".`,
+            { buildId: build.id, kind: 'build' },
+          ),
+        );
+      } else {
+        append(
+          newMessage(
+            'agent',
+            e instanceof ApiError
+              ? `Publish failed: ${e.message} The build is still ${build.status}.`
+              : 'Publish failed — the build is still waiting at its preview.',
+            { buildId: build.id, kind: 'build' },
+          ),
+        );
+      }
+      void loadBuilds();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** Cancel a waiting (or running) build — same honest 404 handling. */
   async function sendCancel(build: AgentBuild) {
     setBusy(true);
@@ -534,6 +573,10 @@ export default function AgentBeraScreen() {
         return;
       }
       await sendConfirm(b);
+      return;
+    }
+    if (intent === 'publish') {
+      await sendPublish(latest!);
       return;
     }
     if (intent === 'cancel') {
@@ -657,11 +700,39 @@ export default function AgentBeraScreen() {
             Waiting for your confirmation — nothing is built until you confirm.
           </Text>
         ) : null}
+        {b.status === 'awaiting_preview' ? (
+          <Text style={[shared.mutedText, { marginTop: 6 }]}>
+            Preview ready — the app passed its tests and is running locally. Open it, try it, then publish or cancel. Nothing is published yet.
+            {b.previewExpiresAt ? ` Preview expires ${new Date(b.previewExpiresAt).toLocaleTimeString()}.` : ''}
+          </Text>
+        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           {b.status === 'awaiting_confirm' ? (
             <>
               <Pressable onPress={() => sendConfirm(b)} disabled={busy} style={[shared.primaryButton, { flex: 1, opacity: busy ? 0.6 : 1 }]}>
                 <Text style={shared.primaryButtonText}>{busy ? 'Confirming…' : 'I confirm'}</Text>
+              </Pressable>
+              <Pressable onPress={() => sendCancel(b)} disabled={busy} style={shared.outlineButton}>
+                <Text style={shared.outlineButtonText}>Cancel</Text>
+              </Pressable>
+            </>
+          ) : null}
+          {b.status === 'awaiting_preview' && b.previewUrl ? (
+            <>
+              <Pressable
+                onPress={() =>
+                  Linking.openURL(
+                    b.previewUrl!.includes('?')
+                      ? `${b.previewUrl}&apiKey=${encodeURIComponent(apiKey ?? '')}`
+                      : `${b.previewUrl}?apiKey=${encodeURIComponent(apiKey ?? '')}`,
+                  )
+                }
+                style={[shared.outlineButton, { flex: 1 }]}
+              >
+                <Text style={shared.outlineButtonText}>Open preview</Text>
+              </Pressable>
+              <Pressable onPress={() => sendPublish(b)} disabled={busy} style={[shared.primaryButton, { flex: 1, opacity: busy ? 0.6 : 1 }]}>
+                <Text style={shared.primaryButtonText}>{busy ? 'Publishing…' : 'Publish & deploy'}</Text>
               </Pressable>
               <Pressable onPress={() => sendCancel(b)} disabled={busy} style={shared.outlineButton}>
                 <Text style={shared.outlineButtonText}>Cancel</Text>

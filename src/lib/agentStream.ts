@@ -39,6 +39,7 @@ export type AgentStreamEventType =
   | 'test'
   | 'build'
   | 'error'
+  | 'preview'
   | 'publish'
   | 'live'
   | 'heartbeat'
@@ -109,6 +110,7 @@ const KNOWN_TYPES: Record<string, AgentStreamEventType> = {
   'build-result': 'build',
   'build_result': 'build',
   error: 'error',
+  preview: 'preview',
   publish: 'publish',
   live: 'live',
   'live-url': 'live',

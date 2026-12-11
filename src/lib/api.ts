@@ -1273,6 +1273,17 @@ export class BeraHostClient {
   }
 
   /**
+   * POST /agent-bera/builds/:id/publish (agentBera.ts) — publishes a
+   * build waiting at its local preview ("awaiting_preview") to GitHub
+   * and deploys it. 400 when the build is in any other status; 409
+   * when the preview already expired; 404 when the host has not been
+   * redeployed with the preview platform yet.
+   */
+  publishAgentBuild(id: number): Promise<AgentBuild> {
+    return this.post(`/agent-bera/builds/${id}/publish`, undefined, parseAgentBuild);
+  }
+
+  /**
    * POST /agent-bera/builds/:id/cancel (agentBera.ts) — cancels a
    * build awaiting confirmation at once, or asks a running build to
    * stop (reports "cancelling" until it finalises). 400 for a live
@@ -2130,6 +2141,10 @@ export interface AgentBuild {
   webDeploymentId: number | null;
   deploymentStatus: string | null;
   publicUrl: string | null;
+  /** Local preview URL (API proxy path) — set only while status is awaiting_preview. */
+  previewUrl: string | null;
+  /** When the local preview server stops if nobody publishes or cancels first. */
+  previewExpiresAt: string | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -2235,6 +2250,8 @@ export function parseAgentBuild(raw: unknown): AgentBuild | null {
     webDeploymentId: asNumber(raw.webDeploymentId),
     deploymentStatus: asString(raw.deploymentStatus),
     publicUrl: asString(raw.publicUrl),
+    previewUrl: asString(raw.previewUrl),
+    previewExpiresAt: asString(raw.previewExpiresAt),
     createdAt: asString(raw.createdAt) ?? '',
     updatedAt: asString(raw.updatedAt),
   };

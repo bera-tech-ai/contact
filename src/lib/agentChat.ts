@@ -98,6 +98,8 @@ export function statusNarration(status: string): string {
   switch (status) {
     case 'awaiting_confirm':
       return 'Waiting for your confirmation — tap "I confirm" to start building.';
+    case 'awaiting_preview':
+      return 'Preview ready — open it, try the app, then publish when you are happy with it.';
     case 'planning':
       return 'Planning your app — working out the pages and features.';
     case 'generating':
@@ -119,7 +121,7 @@ export function statusNarration(status: string): string {
   }
 }
 
-export type ChatIntent = 'help' | 'status' | 'edit' | 'new-build' | 'confirm' | 'cancel';
+export type ChatIntent = 'help' | 'status' | 'edit' | 'new-build' | 'confirm' | 'cancel' | 'publish';
 
 /**
  * Phrases that confirm a waiting build. Only ever matched when the
@@ -128,6 +130,13 @@ export type ChatIntent = 'help' | 'status' | 'edit' | 'new-build' | 'confirm' | 
  */
 export const CONFIRM_PHRASES = /^(i confirm|confirm|yes,?\s*(build it|please|go ahead)|build it|go ahead|proceed|yes please|yes|yeah|sure|ok,?\s*build it)\.?$/;
 export const CANCEL_PHRASES = /^(cancel( (this|the) build)?|don't build (it|this)|do not build (it|this)|stop( (this|the) build)?|no,?\s*(don't|do not) build it)\.?$/;
+/**
+ * Phrases that publish a build waiting at its local preview. Only
+ * ever matched when the latest build is actually awaiting_preview —
+ * anywhere else the same words fall through to the normal routing
+ * below (so "deploy it" in a bot conversation never publishes here).
+ */
+export const PUBLISH_PHRASES = /^(publish( (it|this|the app))?|yes,?\s*(publish (it|this)|go live)|go live|looks good,?\s*(publish (it|this))?|ship it|deploy it)\.?$/;
 
 export interface IntentContext {
   /** Latest build the user is talking about, if any. */
@@ -145,17 +154,23 @@ export interface IntentContext {
  * the 2026-12-11 bug: the words were routed as a new build prompt
  * and a second "Building I confirm" card appeared);
  * "cancel" while it is awaiting confirmation (or still running) →
- * cancel that build; anything else → a new build (confirmed in chat
- * before sending). This is intent routing, not AI — the server gets
- * the raw prompt.
+ * cancel that build; "publish it" / "go live" while the latest build
+ * is waiting at its local preview → publish that build (never a new
+ * build); anything else → a new build (confirmed in chat before
+ * sending). This is intent routing, not AI — the server gets the raw
+ * prompt.
  */
 export function detectIntent(text: string, ctx: IntentContext): ChatIntent {
   const t = text.trim().toLowerCase();
   const latest = ctx.latestBuild;
   const awaiting = !!latest && latest.status === 'awaiting_confirm';
-  const cancellable = !!latest && (latest.status === 'awaiting_confirm' || !!ctx.latestInFlight);
+  const awaitingPreview = !!latest && latest.status === 'awaiting_preview';
+  const cancellable = !!latest && (latest.status === 'awaiting_confirm' || latest.status === 'awaiting_preview' || !!ctx.latestInFlight);
   if (awaiting && CONFIRM_PHRASES.test(t)) {
     return 'confirm';
+  }
+  if (awaitingPreview && PUBLISH_PHRASES.test(t)) {
+    return 'publish';
   }
   if (cancellable && CANCEL_PHRASES.test(t)) {
     return 'cancel';
@@ -221,6 +236,7 @@ const STATUS_ORDER: Record<string, number> = {
   planning: 0,
   generating: 1,
   testing: 2,
+  awaiting_preview: 2,
   publishing: 3,
   deploying: 4,
   verifying: 5,
@@ -397,6 +413,7 @@ const STREAM_STATUS_ORDER: Record<string, number> = {
   planning: 0,
   generating: 1,
   testing: 2,
+  awaiting_preview: 2,
   publishing: 3,
   deploying: 4,
   verifying: 5,
@@ -504,6 +521,11 @@ export function applyStreamEvent(
     case 'test':
     case 'build':
       advanceTo('testing');
+      break;
+    case 'preview':
+      advanceTo('awaiting_preview');
+      if (typeof d.previewUrl === 'string') set({ previewUrl: d.previewUrl });
+      if (typeof d.previewExpiresAt === 'string') set({ previewExpiresAt: d.previewExpiresAt });
       break;
     case 'publish':
       advanceTo('publishing');

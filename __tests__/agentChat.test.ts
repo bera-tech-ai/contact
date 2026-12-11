@@ -102,6 +102,30 @@ describe('detectIntent', () => {
     expect(detectIntent("don't build it", { latestBuild: latest })).toBe('cancel');
     expect(detectIntent('cancel', { latestBuild: fakeBuild({ status: 'live' }) })).not.toBe('cancel');
   });
+  it('routes "publish it" to publish — never a new build — while awaiting preview', () => {
+    const latest = fakeBuild({ status: 'awaiting_preview' });
+    expect(detectIntent('publish it', { latestBuild: latest })).toBe('publish');
+    expect(detectIntent('go live', { latestBuild: latest })).toBe('publish');
+    expect(detectIntent('looks good', { latestBuild: latest })).toBe('publish');
+    expect(detectIntent('ship it', { latestBuild: latest })).toBe('publish');
+    expect(detectIntent('cancel', { latestBuild: latest })).toBe('cancel');
+  });
+  it('does not treat publish words as publish in any other status', () => {
+    const live = fakeBuild({ status: 'live' });
+    expect(detectIntent('publish it', { latestBuild: live })).not.toBe('publish');
+    expect(detectIntent('go live', { latestBuild: fakeBuild({ status: 'awaiting_confirm' }) })).not.toBe('publish');
+    expect(detectIntent('publish it', {})).toBe('new-build');
+  });
+  it('narrates awaiting_preview and parses preview fields on the build', () => {
+    expect(statusNarration('awaiting_preview')).toContain('Preview');
+    const b = fakeBuild({
+      status: 'awaiting_preview',
+      previewUrl: 'https://berahost-fbeiqtj7.manus.space/api/agent-bera/builds/1/preview',
+      previewExpiresAt: '2026-12-11T13:00:00.000Z',
+    });
+    expect(b.previewUrl).toBe('https://berahost-fbeiqtj7.manus.space/api/agent-bera/builds/1/preview');
+    expect(b.previewExpiresAt).toBe('2026-12-11T13:00:00.000Z');
+  });
 });
 
 describe('chat history helpers', () => {
