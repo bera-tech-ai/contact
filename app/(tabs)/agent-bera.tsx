@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Field } from '../../src/components/kit';
-import { AgentTimeline } from '../../src/components/AgentTimeline';
+import { AgentActivity, AgentTimeline } from '../../src/components/AgentTimeline';
 import { shared } from '../../src/components/styles';
 import { StatusBadge } from '../../src/components/StatusBadge';
 import {
@@ -26,6 +26,7 @@ import {
   AGENT_GREETING,
   AGENT_HELP_TEXT,
   QUICK_PROMPTS,
+  applyStreamEvent,
   detectIntent,
   formatElapsedMs,
   newMessage,
@@ -34,6 +35,10 @@ import {
   turnElapsedMs,
   type ChatMessage,
 } from '../../src/lib/agentChat';
+import {
+  AgentStreamClient,
+  type AgentStreamStatus,
+} from '../../src/lib/agentStream';
 import { loadChatHistory, saveChatHistory, clearChatHistory } from '../../src/lib/storage';
 import { colors } from '../../src/lib/theme';
 import { useSession } from '../../src/state/session';
@@ -57,18 +62,21 @@ const IN_FLIGHT = AGENT_BUILD_IN_FLIGHT as readonly string[];
  * exactly as written). Before anything is built, the chat shows a
  * confirmation card and only "Build it" calls POST /agent-bera/builds;
  * the server itself has no plan-approval step, so the confirmation
- * happens here, before the call. While a build runs, this tab polls the
- * builds list every 5s and narrates each status change (planning →
+ * happens here, before the call. While a build runs, this tab
+ * subscribes to the server's SSE stream for that build (agentStream.ts)
+ * and merges events live; the 5s REST poll is only the fallback when
+ * the stream is unavailable on the host. Each status change (planning →
  * generating → testing → publishing → deploying → verifying →
- * live/failed), exactly as the server reports it — never claiming
- * success early. Each agent turn shows "Worked for Xs" (from the
+ * live/failed) is narrated exactly as the server reports it — never
+ * claiming success early. Each agent turn shows "Worked for Xs" (from the
  * server's createdAt to the turn) and an activity timeline — Build →
- * Verification → Publish — built only from real server data (build-log
- * lines, endpoint-test counts, live-check result, repo, live URL), never
- * invented commands or files. A follow-up message on a live app is sent
- * as an edit; a failed build offers Retry; errors are shown verbatim
- * with the fix path. Chat history is stored only on this phone, per
- * host, newest 60 messages.
+ * Verification → Publish — plus the build's own log lines as activity
+ * rows, each with its real timestamp and classification. Every row is
+ * real server evidence only: the timestamped build log, endpoint-test
+ * counts, live-check result, repo, live URL, and — once the platform
+ * records them — shell commands with exit codes and files touched.
+ * The platform executor records no shell commands today, so a missing
+ * field renders "not recorded by server", never a staged count.
  *
  * Honest limits: no log streaming endpoint exists — polling is the
  * mechanism. No natural-language endpoint exists — intent routing here
@@ -90,6 +98,8 @@ export default function AgentBeraScreen() {
   const [showOptions, setShowOptions] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const inputRef = useRef<TextInput>(null);
+  const streamsRef = useRef(new Map<number, AgentStreamClient>());
+  const [streamByBuild, setStreamByBuild] = useState<Record<number, AgentStreamStatus>>({});
   const prevStatusRef = useRef<Record<number, string>>({});
   const messagesRef = useRef<ChatMessage[]>([]);
   messagesRef.current = messages;
@@ -149,14 +159,69 @@ export default function AgentBeraScreen() {
     }, [loadBuilds]),
   );
 
-  // ---- Poll while any build is in flight; narrate status changes ----
+  // ---- Real-time stream per in-flight build; REST poll is the fallback ----
+  // Each in-flight build gets one SSE stream (agentStream.ts). Events
+  // merge into `builds` via applyStreamEvent, so the narration effect
+  // below sees them exactly like a poll refresh. A stream that reports
+  // `fallback` (endpoint not on this host yet, or reconnects exhausted)
+  // leaves that build on the 5s REST poll. No polling while a build's
+  // stream is live, connecting, or reconnecting.
   useEffect(() => {
-    if (!builds.some((b) => IN_FLIGHT.includes(b.status))) return;
+    if (!apiKey) return;
+    const wanted = new Set(builds.filter((b) => IN_FLIGHT.includes(b.status)).map((b) => b.id));
+    for (const [id, stream] of streamsRef.current) {
+      if (!wanted.has(id)) {
+        stream.close();
+        streamsRef.current.delete(id);
+        setStreamByBuild((prev) => {
+          if (!(id in prev)) return prev;
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      }
+    }
+    for (const id of wanted) {
+      if (streamsRef.current.has(id)) continue;
+      const stream = client.streamAgentBuild(id, {
+        onEvent: (event) => {
+          setBuilds((prev) => prev.map((b) => (b.id === id ? applyStreamEvent(b, event) : b)));
+        },
+        onStatus: (status) => {
+          setStreamByBuild((prev) => (prev[id] === status ? prev : { ...prev, [id]: status }));
+        },
+      });
+      streamsRef.current.set(id, stream);
+      stream.start();
+    }
+  }, [builds, apiKey, client]);
+
+  // Close every stream when the tab unmounts.
+  useEffect(
+    () => () => {
+      for (const stream of streamsRef.current.values()) stream.close();
+      streamsRef.current.clear();
+    },
+    [],
+  );
+
+  // ---- REST poll ONLY for in-flight builds without a working stream ----
+  const needsPoll = builds.some(
+    (b) =>
+      IN_FLIGHT.includes(b.status) &&
+      streamByBuild[b.id] !== 'live' &&
+      streamByBuild[b.id] !== 'connecting' &&
+      streamByBuild[b.id] !== 'reconnecting',
+  );
+  useEffect(() => {
+    if (!needsPoll) return;
     const t = setInterval(() => {
       void loadBuilds();
     }, 5000);
     return () => clearInterval(t);
-  }, [builds, loadBuilds]);
+  }, [needsPoll, loadBuilds]);
+
+  // ---- Narrate status changes (from stream events or poll refreshes) ----
 
   useEffect(() => {
     for (const b of builds) {
@@ -534,6 +599,7 @@ export default function AgentBeraScreen() {
               </Text>
             ) : null}
             <AgentTimeline build={build} />
+            <AgentActivity build={build} maxLines={5} />
           </View>
         ) : null}
       </View>
@@ -609,6 +675,19 @@ export default function AgentBeraScreen() {
           Talk to Agent Bera like Bera AI — describe a website and it builds, tests and deploys
           it, reporting each step honestly.
         </Text>
+        {builds.some((b) => IN_FLIGHT.includes(b.status)) ? (
+          <Text style={{ color: colors.faint, fontSize: 12, marginTop: 6 }}>
+            {builds.some((b) => IN_FLIGHT.includes(b.status) && streamByBuild[b.id] === 'live')
+              ? '● Live updates — streaming from the server'
+              : builds.some(
+                    (b) =>
+                      IN_FLIGHT.includes(b.status) &&
+                      (streamByBuild[b.id] === 'connecting' || streamByBuild[b.id] === 'reconnecting'),
+                  )
+                ? 'Reconnecting live updates…'
+                : 'Live stream unavailable — refreshing every 5s'}
+          </Text>
+        ) : null}
         {loadError ? (
           <View style={[shared.card, { marginTop: 12, borderColor: colors.red }]}>
             <Text style={shared.errorText}>{loadError}</Text>

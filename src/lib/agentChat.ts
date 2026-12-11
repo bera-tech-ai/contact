@@ -20,7 +20,12 @@
  * No step here is faked: if the server has not said it, the chat does
  * not say it. Pure functions, unit-tested; storage lives in storage.ts.
  */
-import type { AgentBuild } from './api';
+import {
+  parseAgentCommands,
+  parseAgentFiles,
+  parseAgentTestReport,
+  type AgentBuild,
+} from './api';
 
 export type ChatRole = 'user' | 'agent';
 
@@ -153,15 +158,24 @@ export const AGENT_GREETING =
   'Karibu! I am Agent Bera. Tell me the website you want — a shop, a portfolio, a landing page, anything — and I will build, test and deploy it for you. Try one of the ideas below, or just type it in your own words.';
 
 /**
- * Manus-style activity timeline (v1.1.3).
+ * Manus-style activity timeline (v1.1.3; real-evidence wiring v1.1.4).
  *
  * Three stages — Build, Verification, Publish — derived only from what
- * the server actually returned for the build. Nothing is invented:
- * there is no "ran N commands / read N files" data on the API, so the
- * rows quote the real evidence instead — build-log line count,
- * endpoint-test pass counts, live-check HTTP status and check counts,
- * repo name and live URL. A stage with no evidence yet says so
- * ("No endpoint test results yet") instead of faking a row.
+ * the server actually returned for the build. Nothing is invented.
+ * What the API really carries today (agentBera.ts serialize()):
+ * - `buildLog`: timestamped prose lines, one per real agent step
+ *   ("Plan: …", "Generated N files: …", "Endpoint tests: X/Y checks
+ *   passed", "Published to github.com/…", "Live check passed at …").
+ *   The executor runs NO shell commands, so there is no command count
+ *   anywhere — a missing `commands` field renders "not recorded by
+ *   server", never a staged number.
+ * - `testResults`: endpoint checks with pass/fail + detail.
+ * - `liveCheck`: url, ok, HTTP status, per-check results.
+ * - `createdAt` / `updatedAt`: the real elapsed "Worked for" time.
+ * Files the agent touched come from the log's own "Generated N files:
+ * a, b, c" / "Edited files: a, b" lines when present, or from a future
+ * `filesTouched` API field; otherwise "not recorded by server".
+ * A stage with no evidence yet says so instead of faking a row.
  */
 export type TimelineStageState = 'done' | 'active' | 'pending' | 'failed';
 
@@ -201,6 +215,117 @@ export function buildLogLineCount(log: string | null): number {
 }
 
 /**
+ * One timestamped line from the build's own log. The platform writes
+ * lines as "[ISO timestamp] text"; a line without that prefix keeps
+ * time null instead of inventing one.
+ */
+export interface LogLine {
+  /** Local HH:MM:SS, the raw timestamp when unparseable, or null. */
+  time: string | null;
+  text: string;
+}
+
+export function parseBuildLog(log: string | null | undefined): LogLine[] {
+  if (!log) return [];
+  return log
+    .split('\n')
+    .map((raw) => {
+      const m = raw.match(/^\[([^\]]+)\]\s*(.*)$/);
+      if (!m) return { time: null, text: raw.trim() };
+      const t = new Date(m[1]);
+      return {
+        time: Number.isNaN(t.getTime())
+          ? m[1]
+          : t.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        text: m[2].trim(),
+      };
+    })
+    .filter((l) => l.text.length > 0);
+}
+
+export type LogLineClass = 'Plan' | 'Build' | 'Verify' | 'Fix' | 'Publish' | 'Log';
+
+/** Same classification as the web dashboard (agent-bera.tsx): keyword rules on the real log text. */
+export function classifyLogLine(text: string): LogLineClass {
+  if (/^Plan:/.test(text)) return 'Plan';
+  if (/^Generated \d+ files:/.test(text)) return 'Build';
+  if (/^Endpoint tests/.test(text)) return 'Verify';
+  if (/^Repair round/.test(text)) return 'Fix';
+  if (/^Published to|^Updated github\.com/.test(text)) return 'Publish';
+  if (/^Live check/.test(text)) return 'Verify';
+  if (/^Explored the external API/.test(text)) return 'Plan';
+  if (/^Environment variables provided/.test(text)) return 'Plan';
+  if (/^Edit requested/.test(text)) return 'Plan';
+  if (/^Post-deploy repair/.test(text)) return 'Verify';
+  return 'Log';
+}
+
+/**
+ * Summary counts built only from what the log and the API actually
+ * carry: files generated (log), endpoints tested (testResults), URLs
+ * explored (log), publish target (repoUrl). No command count — the log
+ * records no shell commands.
+ */
+export function buildLogSummary(build: AgentBuild): string[] {
+  const summary: string[] = [];
+  const gen = (build.buildLog ?? '').match(/Generated (\d+) files:/);
+  if (gen) summary.push(`Generated ${gen[1]} files`);
+  if (build.testResults) {
+    const passed = build.testResults.results.filter((r) => r.ok).length;
+    summary.push(`Tested ${build.testResults.results.length} endpoints · ${passed} passed`);
+  }
+  const explored = (build.buildLog ?? '').match(/learned from (\d+) URL/);
+  if (explored) summary.push(`Explored ${explored[1]} URLs`);
+  if (build.repoUrl) summary.push(`Published to ${build.repoUrl.replace(/^https?:\/\//, '')}`);
+  return summary;
+}
+
+/**
+ * Files the agent touched, as the log itself names them ("Generated N
+ * files: a, b, c" / "Edited files: a, b"). Empty when the log names
+ * none — the caller must then say "not recorded by server".
+ */
+export function filesTouchedFromLog(log: string | null | undefined): string[] {
+  if (!log) return [];
+  const out: string[] = [];
+  for (const line of parseBuildLog(log)) {
+    const m = line.text.match(/^(?:Generated \d+ files:|Edited files:)\s*(.+)$/);
+    if (!m) continue;
+    for (const part of m[1].split(',')) {
+      const name = part.trim().replace(/[.)]+$/, '');
+      if (name && name !== 'no changes to the app' && !out.includes(name)) out.push(name);
+    }
+  }
+  return out;
+}
+
+/** Honest command line: real commands with exit codes, or "not recorded by server". */
+export function commandsDetail(build: AgentBuild): string {
+  if (!build.commands) return 'Commands: not recorded by server';
+  if (build.commands.length === 0) return 'Commands: none recorded';
+  const failed = build.commands.filter((c) => c.exitCode !== null && c.exitCode !== 0).length;
+  const exits = build.commands
+    .map((c) => (c.exitCode === null ? '?' : String(c.exitCode)))
+    .join(', ');
+  return `Ran ${build.commands.length} command${build.commands.length === 1 ? '' : 's'} · exit codes: ${exits}${failed > 0 ? ` · ${failed} failed` : ''}`;
+}
+
+/** Honest files line: API field first, else names from the log, else "not recorded by server". */
+export function filesDetail(build: AgentBuild): string {
+  const fromApi = build.filesTouched ?? [];
+  if (fromApi.length > 0) {
+    const shown = fromApi.slice(0, 3).join(', ');
+    return `Files touched: ${fromApi.length} — ${shown}${fromApi.length > 3 ? '…' : ''}`;
+  }
+  const fromLog = filesTouchedFromLog(build.buildLog);
+  if (fromLog.length > 0) {
+    const shown = fromLog.slice(0, 3).join(', ');
+    return `Files generated: ${fromLog.length} (from build log) — ${shown}${fromLog.length > 3 ? '…' : ''}`;
+  }
+  return 'Files touched: not recorded by server';
+}
+
+/**
  * Total time a build took (live/failed: createdAt → updatedAt) or has run
  * so far (in flight: createdAt → now). Null when the server gave no
  * usable createdAt. Never negative.
@@ -220,6 +345,150 @@ export function turnElapsedMs(build: AgentBuild, turnCreatedAt: number): number 
   const start = Date.parse(build.createdAt);
   if (!Number.isFinite(start)) return null;
   return Math.max(0, turnCreatedAt - start);
+}
+
+export type { AgentStreamEvent } from './agentStream';
+
+/**
+ * Merge one SSE stream event into a build (pure; returns the same
+ * object when nothing changed). Only fields the event actually carries
+ * are applied — a `command` event appends that command (with its exit
+ * code), a `file` event appends that file, a `test` event sets the
+ * test report, `publish` sets the repo, `live` sets the URL and the
+ * live status, `error` sets the error and the failed status, and a
+ * `logLine` appends one timestamped line to the local copy of the
+ * build log. Status only ever moves forward along the pipeline
+ * (planning → generating → testing → publishing → deploying →
+ * verifying → live), except that `error`/`live` set their terminal
+ * state. The next REST refresh re-syncs everything from the server,
+ * so local appends are transient and self-correcting.
+ */
+const STREAM_STATUS_ORDER: Record<string, number> = {
+  planning: 0,
+  generating: 1,
+  testing: 2,
+  publishing: 3,
+  deploying: 4,
+  verifying: 5,
+  live: 6,
+};
+
+export function applyStreamEvent(
+  build: AgentBuild,
+  event: import('./agentStream').AgentStreamEvent,
+): AgentBuild {
+  const d = event.data;
+  let next: AgentBuild | null = null;
+  const set = (patch: Partial<AgentBuild>): void => {
+    next = { ...(next ?? build), ...patch };
+  };
+  const cur = (): AgentBuild => next ?? build;
+  const advanceTo = (status: string): void => {
+    const from = STREAM_STATUS_ORDER[cur().status] ?? -1;
+    const to = STREAM_STATUS_ORDER[status] ?? -1;
+    if (to > from) set({ status });
+  };
+
+  if (typeof d.status === 'string' && d.status) {
+    // An explicit status in the payload wins, except it never walks a
+    // finished build backwards.
+    const s = d.status;
+    if (s === 'failed' || s === 'live') set({ status: s });
+    else advanceTo(s);
+  }
+  if (typeof d.error === 'string' && d.error) set({ error: d.error });
+  if (typeof d.message === 'string' && event.type === 'error' && d.message) {
+    set({ error: d.message });
+  }
+  if (typeof d.publicUrl === 'string' && d.publicUrl) set({ publicUrl: d.publicUrl });
+  if (typeof d.repoUrl === 'string' && d.repoUrl) set({ repoUrl: d.repoUrl });
+  if (typeof d.repoFullName === 'string' && d.repoFullName) set({ repoFullName: d.repoFullName });
+  if (typeof d.deploymentStatus === 'string' && d.deploymentStatus) {
+    set({ deploymentStatus: d.deploymentStatus });
+  }
+  if (d.testResults !== undefined) {
+    const report = parseAgentTestReport(d.testResults);
+    if (report) set({ testResults: report });
+  }
+  if (d.liveCheck !== undefined && typeof d.liveCheck === 'object' && d.liveCheck !== null) {
+    const lc = d.liveCheck as Record<string, unknown>;
+    set({
+      liveCheck: {
+        url: typeof lc.url === 'string' ? lc.url : cur().liveCheck?.url,
+        ok: typeof lc.ok === 'boolean' ? lc.ok : cur().liveCheck?.ok,
+        status: typeof lc.status === 'number' ? lc.status : cur().liveCheck?.status,
+        checks: Array.isArray(lc.checks)
+          ? lc.checks
+              .filter((c): c is Record<string, unknown> => typeof c === 'object' && c !== null)
+              .map((c) => ({
+                name: typeof c.name === 'string' ? c.name : 'check',
+                ok: c.ok === true,
+                detail: typeof c.detail === 'string' ? c.detail : '',
+              }))
+          : cur().liveCheck?.checks,
+      },
+    });
+  }
+  if (typeof d.logLine === 'string' && d.logLine) {
+    const stamp = typeof d.at === 'string' ? d.at : new Date().toISOString();
+    const line = `[${stamp}] ${d.logLine}`;
+    set({ buildLog: cur().buildLog ? `${cur().buildLog}\n${line}` : line });
+  }
+  if (typeof d.buildLog === 'string' && d.buildLog) set({ buildLog: d.buildLog });
+  if (d.command !== undefined) {
+    // Either the whole data object IS the command ({command, exitCode})
+    // or it nests one ({command: {command, exitCode}}).
+    const parsed = parseAgentCommands([typeof d.command === 'string' ? d : d.command]);
+    if (parsed && parsed.length > 0) {
+      set({ commands: [...(cur().commands ?? []), ...parsed] });
+    }
+  }
+  if (Array.isArray(d.commands)) {
+    const parsed = parseAgentCommands(d.commands);
+    if (parsed) set({ commands: parsed });
+  }
+  if (d.file !== undefined) {
+    const parsed = parseAgentFiles([d.file]);
+    if (parsed && parsed.length > 0) {
+      set({ filesTouched: [...(cur().filesTouched ?? []), ...parsed] });
+    }
+  } else if (typeof d.path === 'string') {
+    const parsed = parseAgentFiles([d]);
+    if (parsed && parsed.length > 0) {
+      set({ filesTouched: [...(cur().filesTouched ?? []), ...parsed] });
+    }
+  }
+  if (Array.isArray(d.filesTouched) || Array.isArray(d.files)) {
+    const parsed = parseAgentFiles(d.filesTouched ?? d.files);
+    if (parsed) set({ filesTouched: parsed });
+  }
+
+  switch (event.type) {
+    case 'plan':
+      advanceTo('planning');
+      break;
+    case 'command':
+    case 'file':
+      advanceTo('generating');
+      break;
+    case 'test':
+    case 'build':
+      advanceTo('testing');
+      break;
+    case 'publish':
+      advanceTo('publishing');
+      break;
+    case 'live':
+      set({ status: 'live' });
+      break;
+    case 'error':
+      set({ status: 'failed' });
+      if (!cur().error) set({ error: 'The build failed.' });
+      break;
+    default:
+      break;
+  }
+  return next ?? build;
 }
 
 export function buildTimeline(build: AgentBuild): TimelineStage[] {
@@ -277,6 +546,8 @@ export function buildTimeline(build: AgentBuild): TimelineStage[] {
       state: buildState,
       details: [
         `Status: ${build.status}`,
+        commandsDetail(build),
+        filesDetail(build),
         build.buildLog
           ? `Build log: ${logLines} line${logLines === 1 ? '' : 's'}`
           : 'No build log returned yet',

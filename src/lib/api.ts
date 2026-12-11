@@ -15,6 +15,12 @@
  * in plain Node (vitest). It never logs an API key.
  */
 
+import {
+  AgentStreamClient,
+  type AgentStreamHandlers,
+  type AgentStreamOptions,
+} from './agentStream';
+
 export const HOSTS = {
   new: {
     id: 'new' as const,
@@ -1197,6 +1203,29 @@ export class BeraHostClient {
   }
 
   /**
+   * Real-time stream for one build — GET /agent-bera/builds/:id/stream
+   * (SSE; platform work in progress, see API.md + agentStream.ts).
+   * The caller MUST close() the returned client when the build leaves
+   * the in-flight set or the screen unmounts. Until the platform ships
+   * the endpoint the connect answers 404 and the client reports the
+   * `fallback` status at once, so screens keep REST polling.
+   */
+  streamAgentBuild(
+    id: number,
+    handlers: AgentStreamHandlers,
+    options?: AgentStreamOptions,
+  ): AgentStreamClient {
+    const headers: Record<string, string> = {};
+    if (this.apiKey) headers['x-api-key'] = this.apiKey;
+    return new AgentStreamClient(
+      `${this.baseUrl}/agent-bera/builds/${id}/stream`,
+      headers,
+      handlers,
+      options,
+    );
+  }
+
+  /**
    * POST /agent-bera/builds {prompt, envVars?, useBuiltinDb?, apiUrl?}
    * (agentBera.ts:93). 202 + build in "planning". Requires an active
    * subscription (402) and connected GitHub (409 GITHUB_NOT_CONNECTED).
@@ -2025,7 +2054,32 @@ export function parseAgentTestReport(raw: unknown): AgentTestReport | null {
   };
 }
 
-/** Agent Bera build — agentBera.ts serialize(): env VALUES never returned, only keys. */
+/**
+ * Agent Bera build — agentBera.ts serialize(): env VALUES never returned, only keys.
+ *
+ * Activity evidence (v1.1.4): the platform executor records NO shell
+ * commands — the only activity record the server keeps today is the
+ * timestamped `buildLog` prose (one line per real step: "Plan: …",
+ * "Generated N files: …", "Endpoint tests: X/Y checks passed",
+ * "Published to github.com/…", "Live check passed at …"). The separate
+ * platform executor work (real commands + files-touched API) is still
+ * being built, so `commands` / `filesTouched` / `activity` are parsed
+ * defensively when the server starts returning them and stay null until
+ * then. The UI must render "not recorded by server" for a null field —
+ * never a staged count.
+ */
+export interface AgentCommand {
+  command: string;
+  /** Process exit code; null when the server did not record one. */
+  exitCode: number | null;
+}
+
+export interface AgentActivityItem {
+  kind: string;
+  text: string;
+  at: string | null;
+}
+
 export interface AgentBuild {
   id: number;
   prompt: string;
@@ -2042,6 +2096,12 @@ export interface AgentBuild {
     checks?: { name: string; ok: boolean; detail: string }[];
   } | null;
   buildLog: string | null;
+  /** Real shell commands the agent ran, with exit codes — null: not recorded by server. */
+  commands: AgentCommand[] | null;
+  /** Files the agent touched — null: not recorded by server. */
+  filesTouched: string[] | null;
+  /** Structured activity events — null: not recorded by server. */
+  activity: AgentActivityItem[] | null;
   parentId: number | null;
   builtinDb: boolean;
   apiUrl: string | null;
@@ -2052,6 +2112,55 @@ export interface AgentBuild {
   publicUrl: string | null;
   createdAt: string;
   updatedAt: string | null;
+}
+
+/** Tolerant command parsing: strings, or objects with command/cmd + exitCode/exit_code/code. */
+export function parseAgentCommands(raw: unknown): AgentCommand[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: AgentCommand[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim()) {
+      out.push({ command: item, exitCode: null });
+    } else if (isRecord(item)) {
+      const command = asString(item.command) ?? asString(item.cmd);
+      if (!command) continue;
+      const exitCode = asNumber(item.exitCode) ?? asNumber(item.exit_code) ?? asNumber(item.code);
+      out.push({ command, exitCode });
+    }
+  }
+  return out;
+}
+
+/** Tolerant file-list parsing: strings, or objects with path/file/name. */
+export function parseAgentFiles(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim()) {
+      out.push(item);
+    } else if (isRecord(item)) {
+      const path = asString(item.path) ?? asString(item.file) ?? asString(item.name);
+      if (path) out.push(path);
+    }
+  }
+  return out;
+}
+
+/** Tolerant activity-event parsing: objects with kind/type + text/message/summary + at/time. */
+export function parseAgentActivity(raw: unknown): AgentActivityItem[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: AgentActivityItem[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const text = asString(item.text) ?? asString(item.message) ?? asString(item.summary);
+    if (!text) continue;
+    out.push({
+      kind: asString(item.kind) ?? asString(item.type) ?? 'activity',
+      text,
+      at: asString(item.at) ?? asString(item.time) ?? asString(item.createdAt),
+    });
+  }
+  return out;
 }
 
 export const AGENT_BUILD_IN_FLIGHT = [
@@ -2094,6 +2203,10 @@ export function parseAgentBuild(raw: unknown): AgentBuild | null {
     testResults: parseAgentTestReport(raw.testResults),
     liveCheck,
     buildLog: asString(raw.buildLog),
+    commands: parseAgentCommands(raw.commands),
+    filesTouched:
+      parseAgentFiles(raw.filesTouched) ?? parseAgentFiles(raw.files) ?? parseAgentFiles(raw.touchedFiles),
+    activity: parseAgentActivity(raw.activity),
     parentId: asNumber(raw.parentId),
     builtinDb: raw.builtinDb === true,
     apiUrl: asString(raw.apiUrl),

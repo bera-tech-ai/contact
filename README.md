@@ -1,11 +1,11 @@
-# BeraHost — mobile app (v1.1.2)
+# BeraHost — mobile app (v1.1.4)
 
 Expo React Native app for managing BeraHost deployments from your phone:
 view bots and web apps, read logs, start / stop / delete, and deploy new
 ones. Design follows the approved mockup: near-black `#050505`, dark cards,
 red `#FF151B` sparingly, white primary buttons.
 
-**Status: v1.1.2. Not phone-verified yet.** APKs are built by GitHub Actions on every `v*` tag.
+**Status: v1.1.4. Not phone-verified yet.** APKs are built by GitHub Actions on every `v*` tag.
 
 ## Hosts
 

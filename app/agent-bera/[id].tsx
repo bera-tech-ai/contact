@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { EmptyState } from '../../src/components/EmptyState';
-import { AgentTimeline } from '../../src/components/AgentTimeline';
+import { AgentActivity, AgentTimeline } from '../../src/components/AgentTimeline';
 import { ErrCard, Field } from '../../src/components/kit';
 import { shared } from '../../src/components/styles';
 import { StatusBadge } from '../../src/components/StatusBadge';
@@ -13,14 +13,20 @@ import {
   parseEnvText,
   type AgentBuild,
 } from '../../src/lib/api';
-import { buildElapsedMs, formatElapsedMs } from '../../src/lib/agentChat';
+import { applyStreamEvent, buildElapsedMs, formatElapsedMs } from '../../src/lib/agentChat';
+import {
+  AgentStreamClient,
+  type AgentStreamStatus,
+} from '../../src/lib/agentStream';
 import { colors } from '../../src/lib/theme';
 import { useSession } from '../../src/state/session';
 
 /**
  * Agent Bera build detail. There is NO GET /agent-bera/builds/:id endpoint
- * (agentBera.ts), so the detail reads the list and finds this build —
- * and polls the list while the build is in flight.
+ * (agentBera.ts), so the detail reads the list and finds this build.
+ * While the build is in flight it subscribes to the SSE stream
+ * (agentStream.ts); the 5s REST poll is only the fallback when the
+ * stream is unavailable.
  */
 export default function AgentBuildDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -35,6 +41,8 @@ export default function AgentBuildDetailScreen() {
   const [envText, setEnvText] = useState('');
   const [showEnv, setShowEnv] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const streamRef = useRef<AgentStreamClient | null>(null);
+  const [streamStatus, setStreamStatus] = useState<AgentStreamStatus | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -54,11 +62,50 @@ export default function AgentBuildDetailScreen() {
     load();
   }, [load]);
 
+  // Real-time stream while in flight (agentStream.ts); REST poll is the
+  // fallback when the stream reports `fallback` (endpoint not on this
+  // host yet) or before it connects. No polling while streaming live.
   useEffect(() => {
-    if (!build || !(AGENT_BUILD_IN_FLIGHT as readonly string[]).includes(build.status)) return;
+    const inFlight =
+      !!build && (AGENT_BUILD_IN_FLIGHT as readonly string[]).includes(build.status);
+    if (!inFlight) {
+      if (streamRef.current) {
+        streamRef.current.close();
+        streamRef.current = null;
+        setStreamStatus(null);
+      }
+      return;
+    }
+    if (streamRef.current) return;
+    const stream = client.streamAgentBuild(buildId, {
+      onEvent: (event) => {
+        setBuild((prev) => (prev && prev.id === buildId ? applyStreamEvent(prev, event) : prev));
+      },
+      onStatus: (status) => setStreamStatus(status),
+    });
+    streamRef.current = stream;
+    stream.start();
+  }, [build, buildId, client]);
+
+  useEffect(
+    () => () => {
+      streamRef.current?.close();
+      streamRef.current = null;
+    },
+    [],
+  );
+
+  const needsPoll =
+    !!build &&
+    (AGENT_BUILD_IN_FLIGHT as readonly string[]).includes(build.status) &&
+    streamStatus !== 'live' &&
+    streamStatus !== 'connecting' &&
+    streamStatus !== 'reconnecting';
+  useEffect(() => {
+    if (!needsPoll) return;
     const t = setInterval(() => load().catch(() => {}), 5000);
     return () => clearInterval(t);
-  }, [build, load]);
+  }, [needsPoll, load]);
 
   async function run(label: string, fn: () => Promise<AgentBuild>) {
     setBusy(label);
@@ -190,7 +237,17 @@ export default function AgentBuildDetailScreen() {
             {inFlight ? `Running for ${formatElapsedMs(elapsedMs)}` : `Worked for ${formatElapsedMs(elapsedMs)}`}
           </Text>
         ) : null}
+        {inFlight ? (
+          <Text style={{ color: colors.faint, fontSize: 12, marginBottom: 6 }}>
+            {streamStatus === 'live'
+              ? '● Live updates — streaming from the server'
+              : streamStatus === 'connecting' || streamStatus === 'reconnecting'
+                ? 'Reconnecting live updates…'
+                : 'Live stream unavailable — refreshing every 5s'}
+          </Text>
+        ) : null}
         <AgentTimeline build={build} />
+        <AgentActivity build={build} />
       </View>
 
       {build.testResults ? (
