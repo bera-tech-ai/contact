@@ -1,0 +1,38 @@
+{
+  "android": {
+    "adaptiveIcon": {
+      "backgroundColor": "#050505",
+      "backgroundImage": "./assets/images/android-icon-background.png",
+      "foregroundImage": "./assets/images/android-icon-foreground.png"
+    },
+    "package": "space.beratech.berahost",
+    "versionCode": 1
+  },
+  "experiments": {
+    "typedRoutes": true
+  },
+  "icon": "./assets/images/icon.png",
+  "ios": {
+    "bundleIdentifier": "space.beratech.berahost",
+    "supportsTablet": true
+  },
+  "name": "BeraHost",
+  "orientation": "portrait",
+  "plugins": [
+    "expo-router"
+  ],
+  "scheme": "berahost",
+  "slug": "berahost",
+  "splash": {
+    "backgroundColor": "#050505",
+    "image": "./assets/images/splash-icon.png",
+    "resizeMode": "contain"
+  },
+  "userInterfaceStyle": "dark",
+  "version": "1.0.0",
+  "web": {
+    "bundler": "metro",
+    "favicon": "./assets/images/favicon.png",
+    "output": "static"
+  }
+}

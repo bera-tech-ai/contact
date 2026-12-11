@@ -1,0 +1,55 @@
+import { StyleSheet } from 'react-native';
+import { colors, radius } from '../lib/theme';
+
+export const shared = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  scroll: { padding: 16, paddingBottom: 32 },
+  heading: { color: colors.text, fontSize: 26, fontWeight: '800' },
+  subheading: { color: colors.muted, fontSize: 14, marginTop: 4, lineHeight: 20 },
+  sectionTitle: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 20, marginBottom: 10 },
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.card,
+    padding: 16,
+  },
+  label: { color: colors.muted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  input: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 12,
+    color: colors.text,
+    fontSize: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  inputMultiline: { minHeight: 110, textAlignVertical: 'top' },
+  primaryButton: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.button,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  primaryButtonText: { color: '#050505', fontSize: 17, fontWeight: '800' },
+  outlineButton: {
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    alignItems: 'center',
+  },
+  outlineButtonText: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  dangerButton: {
+    backgroundColor: colors.red,
+    borderRadius: radius.button,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  dangerButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  errorText: { color: '#FF6B6B', fontSize: 14, lineHeight: 20 },
+  mutedText: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+});
