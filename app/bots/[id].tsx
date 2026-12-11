@@ -5,7 +5,8 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { EmptyState } from '../../src/components/EmptyState';
 import { ErrCard } from '../../src/components/kit';
 import { shared } from '../../src/components/styles';
-import { ApiError, type Bot } from '../../src/lib/api';
+import { ToggleField } from '../../src/components/ToggleField';
+import { ApiError, varMeta, type Bot } from '../../src/lib/api';
 import { colors } from '../../src/lib/theme';
 import { useSession } from '../../src/state/session';
 
@@ -55,8 +56,8 @@ export default function BotDetailScreen() {
     );
   }
 
-  const required = bot.requiredVars ? Object.keys(bot.requiredVars) : [];
-  const optional = bot.optionalVars ? Object.keys(bot.optionalVars) : [];
+  const required = varMeta(bot.requiredVars);
+  const optional = varMeta(bot.optionalVars);
 
   return (
     <ScrollView style={shared.screen} contentContainerStyle={shared.scroll}>
@@ -72,11 +73,7 @@ export default function BotDetailScreen() {
         </Text>
         {bot.repoUrl ? (
           <Text style={[shared.mutedText, { marginTop: 10 }]}>{bot.repoUrl}</Text>
-        ) : (
-          <Text style={[shared.mutedText, { marginTop: 10 }]}>
-            Repository URL is not returned by GET /api/bots or GET /api/bots/{'{id}'}.
-          </Text>
-        )}
+        ) : null}
         {bot.startCommand ? (
           <Text style={[shared.mutedText, { marginTop: 6 }]}>Start: {bot.startCommand}</Text>
         ) : null}
@@ -92,16 +89,57 @@ export default function BotDetailScreen() {
         <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>
           Required ({required.length})
         </Text>
-        <Text style={[shared.mutedText, { marginTop: 4 }]}>
-          {required.length > 0 ? required.join(', ') : 'None listed by the API.'}
-        </Text>
+        {required.length > 0 ? (
+          required.map((v) => (
+            <Text key={v.key} style={[shared.mutedText, { marginTop: 4 }]}>
+              {v.key}
+              {v.desc ? ` — ${v.desc}` : ''}
+            </Text>
+          ))
+        ) : (
+          <Text style={[shared.mutedText, { marginTop: 4 }]}>None listed.</Text>
+        )}
         <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 14 }}>
           Optional ({optional.length})
         </Text>
-        <Text style={[shared.mutedText, { marginTop: 4 }]}>
-          {optional.length > 0 ? optional.join(', ') : 'None listed by the API.'}
+        {optional.length > 0 ? (
+          optional.map((v) => (
+            <Text key={v.key} style={[shared.mutedText, { marginTop: 4 }]}>
+              {v.key}
+              {v.desc ? ` — ${v.desc}` : ''}
+            </Text>
+          ))
+        ) : (
+          <Text style={[shared.mutedText, { marginTop: 4 }]}>None listed.</Text>
+        )}
+        <Text style={[shared.mutedText, { marginTop: 10 }]}>
+          Set each value on the Deploy screen — one field per variable.
         </Text>
       </View>
+
+      {bot.settingToggles.length > 0 ? (
+        <>
+          <Text style={shared.sectionTitle}>Bot features</Text>
+          <View style={shared.card}>
+            <Text style={shared.mutedText}>
+              On/off settings, set on the Deploy screen — flip the switch or type
+              true/false. Saved as env vars; the bot&apos;s WhatsApp commands can
+              change them later, live.
+            </Text>
+            {bot.settingToggles.map((t) => (
+              <ToggleField
+                key={t.env}
+                label={t.label}
+                desc={t.desc}
+                envLine={`${t.env} · default ${t.default ? 'on' : 'off'}`}
+                value={t.default}
+                onChange={() => {}}
+                editable={false}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       {bot.sessionGuideUrl ? (
         <Pressable
@@ -114,7 +152,7 @@ export default function BotDetailScreen() {
         <View style={{ marginTop: 16 }}>
           <EmptyState
             title="No session guide"
-            body="This bot template returns no session guide URL."
+            body="This bot has no session guide."
           />
         </View>
       )}

@@ -53,6 +53,7 @@ export default function RootLayout() {
           <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
           <Stack.Screen name="setup" options={{ headerShown: false }} />
           <Stack.Screen name="deploy-new" options={{ title: 'Deploy new' }} />
+          <Stack.Screen name="bots/[id]" options={{ title: 'Bot' }} />
           <Stack.Screen name="deployment/[kind]/[id]" options={{ title: 'Deployment' }} />
         </Stack>
       </Gate>

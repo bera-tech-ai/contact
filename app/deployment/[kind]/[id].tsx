@@ -15,11 +15,14 @@ import { EmptyState } from '../../../src/components/EmptyState';
 import { StatusBadge } from '../../../src/components/StatusBadge';
 import { Copyable, ErrCard, Field } from '../../../src/components/kit';
 import { shared } from '../../../src/components/styles';
+import { ToggleField } from '../../../src/components/ToggleField';
 import {
   ApiError,
   deploymentName,
   formatUptime,
   parseEnvText,
+  toggleEnvVars,
+  toggleValueFromEnv,
   type AnyDeployment,
   type BotLog,
   type DeploymentMetrics,
@@ -63,6 +66,8 @@ export default function DeploymentDetailScreen() {
 
   // Bot console state
   const [envValues, setEnvValues] = useState<Record<string, string>>({});
+  // Bera AI feature toggles, initialised from the deployment env on load.
+  const [featureValues, setFeatureValues] = useState<Record<string, boolean> | null>(null);
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookEvents, setWebhookEvents] = useState('crash,restart');
   const [webhookResult, setWebhookResult] = useState<string | null>(null);
@@ -94,6 +99,15 @@ export default function DeploymentDetailScreen() {
         : await client.getWebDeployment(numericId);
       setDep(d);
       if (isBot) {
+        if (d.kind === 'bot' && d.bot && d.bot.settingToggles.length > 0) {
+          setFeatureValues(
+            Object.fromEntries(
+              d.bot.settingToggles.map((t) => [t.env, toggleValueFromEnv(d.envVars, t)]),
+            ),
+          );
+        } else {
+          setFeatureValues(null);
+        }
         const [l, m, s] = await Promise.all([
           client.getBotLogs(numericId, 100),
           client.getBotMetrics(numericId).catch(() => null),
@@ -187,6 +201,20 @@ export default function DeploymentDetailScreen() {
     await run('Saving env…', () => client.updateBotEnv(numericId, entered));
     setEnvValues({});
     setNote('Env vars updated. Only the keys you typed were changed; the rest are untouched.');
+  }
+
+  // Bera AI feature toggles — PUT /deployments/{id}/env merges into the
+  // stored env but does NOT restart the bot, so these take effect on the
+  // next restart. The bot's WhatsApp commands flip the same settings
+  // live without a restart, once that bot update lands.
+  async function saveFeatures() {
+    if (!featureValues) return;
+    await run('Saving features…', () =>
+      client.updateBotEnv(numericId, toggleEnvVars(featureValues)),
+    );
+    setNote(
+      'Bot features saved. Restart the bot for them to take effect — or flip them live from WhatsApp with the bot\u2019s own commands, once that bot update lands.',
+    );
   }
 
   async function clone() {
@@ -563,6 +591,44 @@ export default function DeploymentDetailScreen() {
               </Text>
             </Pressable>
           </View>
+
+          {bot && bot.settingToggles.length > 0 && featureValues ? (
+            <>
+              <Text style={shared.sectionTitle}>Bot features</Text>
+              <View style={shared.card}>
+                <Text style={shared.mutedText}>
+                  Saved as env vars (on = true, off = false — type true/false in the box
+                  or flip the switch). They take effect after the bot is restarted — the
+                  bot&apos;s WhatsApp commands flip the same settings live without a
+                  restart, once that bot update lands.
+                  {dep.kind === 'bot' && dep.envVars === undefined
+                    ? ' Current values are not shown (the API hides env values for this login), so these start from the bot defaults.'
+                    : ''}
+                </Text>
+                {bot.settingToggles.map((t) => (
+                  <ToggleField
+                    key={t.env}
+                    label={t.label}
+                    desc={t.desc}
+                    envLine={`${t.env} · default ${t.default ? 'on' : 'off'}`}
+                    value={featureValues[t.env] ?? t.default}
+                    onChange={(v) =>
+                      setFeatureValues((prev) => (prev ? { ...prev, [t.env]: v } : prev))
+                    }
+                  />
+                ))}
+                <Pressable
+                  onPress={saveFeatures}
+                  disabled={!!busy}
+                  style={[shared.outlineButton, { marginTop: 14, alignSelf: 'flex-start' }]}
+                >
+                  <Text style={shared.outlineButtonText}>
+                    {busy === 'Saving features…' ? 'Saving…' : 'Save bot features'}
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          ) : null}
 
           <Text style={shared.sectionTitle}>Webhook</Text>
           <View style={shared.card}>

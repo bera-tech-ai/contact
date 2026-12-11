@@ -6,7 +6,7 @@
       "foregroundImage": "./assets/images/android-icon-foreground.png"
     },
     "package": "space.beratech.berahost",
-    "versionCode": 4
+    "versionCode": 5
   },
   "experiments": {
     "typedRoutes": true
@@ -29,7 +29,7 @@
     "resizeMode": "contain"
   },
   "userInterfaceStyle": "dark",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "web": {
     "bundler": "metro",
     "favicon": "./assets/images/favicon.png",

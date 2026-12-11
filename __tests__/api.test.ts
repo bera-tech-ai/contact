@@ -7,7 +7,16 @@ import {
   formatUptime,
   parseBotDeployment,
   parseBotLog,
+  parseBot,
   parseEnvText,
+  parseBoolText,
+  isSecretVar,
+  mergeEnvFields,
+  validateEnvFields,
+  varMeta,
+  parseSettingToggles,
+  toggleEnvVars,
+  toggleValueFromEnv,
   parseMetrics,
   parsePairingCode,
   parsePlatformStatus,
@@ -101,6 +110,54 @@ describe('parseWebDeployment', () => {
   });
 });
 
+describe('parseBot settingToggles', () => {
+  it('parses toggles from a Bera AI bot payload, defaults to [] otherwise', () => {
+    const b = parseBot({
+      id: 3,
+      name: 'Bera AI',
+      settingToggles: [
+        { env: 'BERA_STATUS_VIEW', label: 'Status view', desc: 'Auto-view statuses', default: true },
+        { env: 'BERA_AUTOTYPING', label: 'Auto-typing', desc: 'Show typing', default: true },
+        { env: 'BERA_CHATBERA', label: 'ChatBera', desc: 'AI replies as you', default: false },
+      ],
+    });
+    expect(b?.settingToggles).toHaveLength(3);
+    expect(b?.settingToggles[0]).toEqual({
+      env: 'BERA_STATUS_VIEW',
+      label: 'Status view',
+      desc: 'Auto-view statuses',
+      default: true,
+    });
+    expect(parseBot({ id: 4, name: 'Other' })?.settingToggles).toEqual([]);
+    expect(parseSettingToggles('nope')).toEqual([]);
+    expect(parseSettingToggles([{ env: 'X' }])).toEqual([]);
+  });
+
+  it('toggleValueFromEnv falls back to default; toggleEnvVars encodes true/false', () => {
+    const view = { env: 'BERA_STATUS_VIEW', label: 'Status view', desc: '', default: true };
+    const like = { env: 'BERA_STATUS_LIKE', label: 'Status like', desc: '', default: false };
+    expect(toggleValueFromEnv({}, view)).toBe(true);
+    expect(toggleValueFromEnv({}, like)).toBe(false);
+    expect(toggleValueFromEnv({ BERA_STATUS_VIEW: '0' }, view)).toBe(false);
+    expect(toggleValueFromEnv({ BERA_STATUS_LIKE: '1' }, like)).toBe(true);
+    expect(toggleValueFromEnv({ BERA_STATUS_VIEW: 'false' }, view)).toBe(false);
+    expect(toggleEnvVars({ BERA_STATUS_VIEW: true, BERA_STATUS_LIKE: false })).toEqual({
+      BERA_STATUS_VIEW: 'true',
+      BERA_STATUS_LIKE: 'false',
+    });
+  });
+
+  it('parseBoolText accepts true/false and 1/0/on/off/yes/no, rejects the rest', () => {
+    expect(parseBoolText('true')).toBe(true);
+    expect(parseBoolText(' False ')).toBe(false);
+    expect(parseBoolText('1')).toBe(true);
+    expect(parseBoolText('off')).toBe(false);
+    expect(parseBoolText('yes')).toBe(true);
+    expect(parseBoolText('maybe')).toBe(null);
+    expect(parseBoolText('')).toBe(null);
+  });
+});
+
 describe('parseBotLog', () => {
   it('parses BotLog rows', () => {
     const l = parseBotLog({
@@ -191,6 +248,39 @@ describe('parseEnvText', () => {
     const { env, errors } = parseEnvText('NOEQUALS\n1BAD=x\nGOOD=y\n');
     expect(env).toEqual({ GOOD: 'y' });
     expect(errors).toHaveLength(2);
+  });
+});
+
+describe('deploy env fields', () => {
+  it('varMeta extracts labelled vars and drops bad keys', () => {
+    expect(
+      varMeta({ OWNER_NUMBER: 'Your WhatsApp number', NICK_API: '', '1BAD': 'x' }),
+    ).toEqual([
+      { key: 'OWNER_NUMBER', desc: 'Your WhatsApp number' },
+      { key: 'NICK_API', desc: '' },
+    ]);
+    expect(varMeta(null)).toEqual([]);
+  });
+
+  it('isSecretVar masks tokens/keys/session ids', () => {
+    expect(isSecretVar('GITHUB_TOKEN')).toBe(true);
+    expect(isSecretVar('SESSION_ID')).toBe(true);
+    expect(isSecretVar('OWNER_NUMBER')).toBe(false);
+  });
+
+  it('validateEnvFields requires required keys and digits-only numbers', () => {
+    expect(validateEnvFields({}, ['OWNER_NUMBER'])).toEqual([
+      'OWNER_NUMBER is required — fill it in before deploying.',
+    ]);
+    expect(validateEnvFields({ OWNER_NUMBER: '254712345678' }, ['OWNER_NUMBER'])).toEqual([]);
+    expect(validateEnvFields({ OWNER_NUMBER: 'abc' }, ['OWNER_NUMBER'])).toHaveLength(1);
+  });
+
+  it('mergeEnvFields drops empties and lets advanced text win', () => {
+    expect(mergeEnvFields({ A: '1', B: '  ' }, { A: '2', C: '3' })).toEqual({
+      A: '2',
+      C: '3',
+    });
   });
 });
 

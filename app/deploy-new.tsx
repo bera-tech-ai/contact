@@ -2,10 +2,16 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { shared } from '../src/components/styles';
+import { ToggleField } from '../src/components/ToggleField';
 import {
   ApiError,
   deploymentName,
+  isSecretVar,
+  mergeEnvFields,
   parseEnvText,
+  toggleEnvVars,
+  validateEnvFields,
+  varMeta,
   type AnyDeployment,
   type Bot,
 } from '../src/lib/api';
@@ -33,10 +39,28 @@ export default function DeployNewScreen() {
   const [name, setName] = useState('');
   const [branch, setBranch] = useState('main');
   const [envText, setEnvText] = useState('');
+  // One labelled input per template variable (required + optional).
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<AnyDeployment | null>(null);
   const [pollStatus, setPollStatus] = useState<string | null>(null);
+  // Bera AI feature toggles (bot.settingToggles from GET /api/bots).
+  // Pre-filled from each toggle's default; sent as env vars "true"/"false".
+  const [toggleValues, setToggleValues] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (selectedBot && selectedBot.settingToggles.length > 0) {
+      setToggleValues(
+        Object.fromEntries(selectedBot.settingToggles.map((t) => [t.env, t.default])),
+      );
+    } else {
+      setToggleValues({});
+    }
+    // Fresh blank fields whenever the template changes.
+    setFieldValues({});
+    setEnvText('');
+  }, [selectedBot]);
 
   useEffect(() => {
     client
@@ -81,10 +105,19 @@ export default function DeployNewScreen() {
   }, [created, client]);
 
   async function submit() {
-    const { env, errors } = parseEnvText(envText);
+    const { env: advancedEnv, errors } = parseEnvText(envText);
     if (errors.length > 0) {
       setError(errors.join('\n'));
       return;
+    }
+    // Per-field validation for bots: required vars must be filled.
+    if (kind === 'bot' && selectedBot) {
+      const requiredKeys = varMeta(selectedBot.requiredVars).map((v) => v.key);
+      const fieldErrors = validateEnvFields(fieldValues, requiredKeys);
+      if (fieldErrors.length > 0) {
+        setError(fieldErrors.join('\n'));
+        return;
+      }
     }
     setBusy(true);
     setError(null);
@@ -99,7 +132,9 @@ export default function DeployNewScreen() {
         }
         const d = await client.createBotDeployment({
           botId: selectedBot.id,
-          envVars: env,
+          // Per-field values + advanced text (advanced wins on conflict);
+          // feature toggles go out as env vars "true"/"false" and always win.
+          envVars: { ...mergeEnvFields(fieldValues, advancedEnv), ...toggleEnvVars(toggleValues) },
           customName: name.trim() || undefined,
         });
         setCreated(d);
@@ -114,7 +149,7 @@ export default function DeployNewScreen() {
           repoUrl: repoUrl.trim(),
           branch: branch.trim() || 'main',
           customName: name.trim() || undefined,
-          envVars: env,
+          envVars: advancedEnv,
         });
         setCreated(d);
         setPollStatus(d.status);
@@ -226,21 +261,108 @@ export default function DeployNewScreen() {
         placeholderTextColor={colors.faint}
       />
 
-      <Text style={shared.sectionTitle}>Environment variables</Text>
-      <TextInput
-        style={[shared.input, shared.inputMultiline]}
-        value={envText}
-        onChangeText={setEnvText}
-        placeholder={'KEY=value\nSESSION_ID=...'}
-        placeholderTextColor={colors.faint}
-        autoCapitalize="none"
-        autoCorrect={false}
-        multiline
-      />
-      <Text style={[shared.mutedText, { marginTop: 8 }]}>
-        One KEY=value per line. Keys must match [A-Za-z_][A-Za-z0-9_]*. For bots, SESSION_ID is
-        locked after deploy and must match the template&apos;s required prefix.
-      </Text>
+      {kind === 'bot' && selectedBot ? (
+        <>
+          <Text style={shared.sectionTitle}>Environment variables</Text>
+          {varMeta(selectedBot.requiredVars).length === 0 &&
+          varMeta(selectedBot.optionalVars).length === 0 ? (
+            <Text style={shared.mutedText}>This template lists no variables.</Text>
+          ) : (
+            <>
+              {varMeta(selectedBot.requiredVars).map((v) => (
+                <View key={v.key} style={{ marginBottom: 12 }}>
+                  <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>
+                    {v.key} *
+                  </Text>
+                  {v.desc ? (
+                    <Text style={[shared.mutedText, { marginTop: 2 }]}>{v.desc}</Text>
+                  ) : null}
+                  <TextInput
+                    style={[shared.input, { marginTop: 6 }]}
+                    value={fieldValues[v.key] ?? ''}
+                    onChangeText={(t) => setFieldValues((p) => ({ ...p, [v.key]: t }))}
+                    placeholder={v.desc || v.key}
+                    placeholderTextColor={colors.faint}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    secureTextEntry={isSecretVar(v.key)}
+                    keyboardType={v.key.includes('NUMBER') ? 'phone-pad' : 'default'}
+                  />
+                </View>
+              ))}
+              {varMeta(selectedBot.optionalVars).map((v) => (
+                <View key={v.key} style={{ marginBottom: 12 }}>
+                  <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>
+                    {v.key} <Text style={{ color: colors.muted, fontWeight: '400' }}>(optional)</Text>
+                  </Text>
+                  {v.desc ? (
+                    <Text style={[shared.mutedText, { marginTop: 2 }]}>{v.desc}</Text>
+                  ) : null}
+                  <TextInput
+                    style={[shared.input, { marginTop: 6 }]}
+                    value={fieldValues[v.key] ?? ''}
+                    onChangeText={(t) => setFieldValues((p) => ({ ...p, [v.key]: t }))}
+                    placeholder={v.desc || v.key}
+                    placeholderTextColor={colors.faint}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    secureTextEntry={isSecretVar(v.key)}
+                  />
+                </View>
+              ))}
+            </>
+          )}
+        </>
+      ) : null}
+
+      <Pressable onPress={() => setShowAdvanced((s) => !s)} style={{ marginTop: 8 }}>
+        <Text style={{ color: colors.red, fontSize: 14, fontWeight: '700' }}>
+          {showAdvanced ? 'Hide advanced variables' : 'Advanced — extra variables (KEY=value)'}
+        </Text>
+      </Pressable>
+      {showAdvanced || kind === 'web' ? (
+        <>
+          <TextInput
+            style={[shared.input, shared.inputMultiline, { marginTop: 10 }]}
+            value={envText}
+            onChangeText={setEnvText}
+            placeholder={'KEY=value\nSESSION_ID=...'}
+            placeholderTextColor={colors.faint}
+            autoCapitalize="none"
+            autoCorrect={false}
+            multiline
+          />
+          <Text style={[shared.mutedText, { marginTop: 8 }]}>
+            One KEY=value per line. Keys must match [A-Za-z_][A-Za-z0-9_]*. Values typed
+            here override the fields above; bot feature toggles always win. For bots,
+            SESSION_ID is locked after deploy and must match the template&apos;s required
+            prefix.
+          </Text>
+        </>
+      ) : null}
+
+      {kind === 'bot' && selectedBot && selectedBot.settingToggles.length > 0 ? (
+        <>
+          <Text style={shared.sectionTitle}>Bot features</Text>
+          <Text style={shared.mutedText}>
+            Set these before deploying. You can change them later from the deployment&apos;s
+            Bot features section (takes effect after a restart) or live from WhatsApp with
+            the bot&apos;s own commands, once that bot update lands.
+          </Text>
+          <View style={[shared.card, { marginTop: 12 }]}>
+            {selectedBot.settingToggles.map((t) => (
+              <ToggleField
+                key={t.env}
+                label={t.label}
+                desc={t.desc}
+                envLine={`${t.env} · default ${t.default ? 'on' : 'off'}`}
+                value={toggleValues[t.env] ?? t.default}
+                onChange={(v) => setToggleValues((prev) => ({ ...prev, [t.env]: v }))}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       {error ? (
         <View style={{ marginTop: 16 }}>

@@ -45,6 +45,14 @@ export type DeploymentStatus =
   | 'failed'
   | string;
 
+/** One Bera AI feature toggle — GET /bots/{id} `settingToggles` (openapi.yaml#/components/schemas/BotSettingToggle). */
+export interface BotSettingToggle {
+  env: string;
+  label: string;
+  desc: string;
+  default: boolean;
+}
+
 export interface Bot {
   id: number;
   name: string;
@@ -59,6 +67,8 @@ export interface Bot {
   startCommand: string | null;
   version: number;
   createdAt: string;
+  /** Bera AI (cloud-bera) feature toggles; empty for every other bot. */
+  settingToggles: BotSettingToggle[];
 }
 
 /** Bot (WhatsApp) deployment — openapi.yaml#/components/schemas/Deployment. */
@@ -256,7 +266,49 @@ export function parseBot(raw: unknown): Bot | null {
     startCommand: asString(raw.startCommand),
     version: asNumber(raw.version) ?? 0,
     createdAt: asString(raw.createdAt) ?? '',
+    settingToggles: parseSettingToggles(raw.settingToggles),
   };
+}
+
+/** Parse the `settingToggles` array from a bot payload; anything malformed → []. */
+export function parseSettingToggles(raw: unknown): BotSettingToggle[] {
+  if (!Array.isArray(raw)) return [];
+  const out: BotSettingToggle[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const env = asString(item.env);
+    const label = asString(item.label);
+    const desc = asString(item.desc);
+    if (!env || !label || desc === null) continue;
+    out.push({ env, label, desc, default: item.default === true });
+  }
+  return out;
+}
+
+/** Resolve one toggle's effective value from a stored env map (unset → default). */
+export function toggleValueFromEnv(
+  env: Record<string, string> | null | undefined,
+  toggle: BotSettingToggle,
+): boolean {
+  const raw = env?.[toggle.env];
+  if (raw == null || raw.trim() === '') return toggle.default;
+  const v = raw.trim().toLowerCase();
+  if (v === '1' || v === 'true' || v === 'yes' || v === 'on') return true;
+  if (v === '0' || v === 'false' || v === 'no' || v === 'off') return false;
+  return toggle.default;
+}
+
+/** Parse typed boolean text: true/false, 1/0, on/off, yes/no — anything else → null. */
+export function parseBoolText(text: string): boolean | null {
+  const v = text.trim().toLowerCase();
+  if (['true', '1', 'on', 'yes'].includes(v)) return true;
+  if (['false', '0', 'off', 'no'].includes(v)) return false;
+  return null;
+}
+
+/** Encode toggle choices as env vars ("true"/"false") for deploy / PUT /deployments/{id}/env. */
+export function toggleEnvVars(values: Record<string, boolean>): Record<string, string> {
+  return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v ? 'true' : 'false']));
 }
 
 export function parseWebDeployment(raw: unknown): WebDeployment | null {
@@ -370,6 +422,60 @@ export function parseNotification(raw: unknown): AppNotification | null {
     isRead: raw.isRead === true,
     createdAt: asString(raw.createdAt) ?? '',
   };
+}
+
+/** One template variable from a bot's requiredVars/optionalVars map ({KEY: "description"}). */
+export interface BotVar {
+  key: string;
+  desc: string;
+}
+
+/** Extract labelled {key, desc} pairs from a template var map; malformed entries → []. */
+export function varMeta(vars: Record<string, unknown> | null | undefined): BotVar[] {
+  if (!vars) return [];
+  return Object.entries(vars)
+    .filter(([k]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(k))
+    .map(([key, v]) => ({ key, desc: typeof v === 'string' ? v : '' }));
+}
+
+/** True for vars that hold a secret — rendered masked in the deploy form. */
+export function isSecretVar(key: string): boolean {
+  return /(TOKEN|SECRET|PASSWORD|API_KEY|SESSION_ID|PRIVATE)/.test(key);
+}
+
+/** Validate per-field env values: every required key filled, number-like keys digits-only. */
+export function validateEnvFields(
+  fields: Record<string, string>,
+  requiredKeys: string[],
+): string[] {
+  const errors: string[] = [];
+  for (const key of requiredKeys) {
+    const v = (fields[key] ?? '').trim();
+    if (!v) errors.push(`${key} is required — fill it in before deploying.`);
+  }
+  for (const [key, raw] of Object.entries(fields)) {
+    const v = raw.trim();
+    if (!v) continue;
+    if (key.includes('NUMBER') && !/^\d{9,15}$/.test(v)) {
+      errors.push(`${key} should be digits only with country code, e.g. 254712345678.`);
+    }
+  }
+  return errors;
+}
+
+/** Merge per-field values with advanced KEY=value text; advanced wins on conflict, empties dropped. */
+export function mergeEnvFields(
+  fields: Record<string, string>,
+  advanced: Record<string, string>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    if (v.trim()) out[k] = v.trim();
+  }
+  for (const [k, v] of Object.entries(advanced)) {
+    if (v.trim()) out[k] = v.trim();
+  }
+  return out;
 }
 
 /** Parse `KEY=value` lines into an env object. Values may contain `=`. */
