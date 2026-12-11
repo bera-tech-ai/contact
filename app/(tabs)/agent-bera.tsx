@@ -12,12 +12,14 @@ import {
   View,
 } from 'react-native';
 import { Field } from '../../src/components/kit';
+import { AgentTimeline } from '../../src/components/AgentTimeline';
 import { shared } from '../../src/components/styles';
 import { StatusBadge } from '../../src/components/StatusBadge';
 import {
   AGENT_BUILD_IN_FLIGHT,
   ApiError,
   parseEnvText,
+  relativeTime,
   type AgentBuild,
 } from '../../src/lib/api';
 import {
@@ -25,9 +27,11 @@ import {
   AGENT_HELP_TEXT,
   QUICK_PROMPTS,
   detectIntent,
+  formatElapsedMs,
   newMessage,
   statusNarration,
   trimMessages,
+  turnElapsedMs,
   type ChatMessage,
 } from '../../src/lib/agentChat';
 import { loadChatHistory, saveChatHistory, clearChatHistory } from '../../src/lib/storage';
@@ -44,20 +48,27 @@ interface PendingBuild {
 const IN_FLIGHT = AGENT_BUILD_IN_FLIGHT as readonly string[];
 
 /**
- * Agent Bera, as a chat — the way Bera AI works on WhatsApp.
+ * Agent Bera, as a Manus-style chat — the way Bera AI works on WhatsApp.
  *
- * The user talks in plain language (English, Kiswahili or Sheng — the
- * prompt goes to the server exactly as written). Before anything is
- * built, the chat shows a confirmation card and only "Build it" calls
- * POST /agent-bera/builds; the server itself has no plan-approval step,
- * so the confirmation happens here, before the call. While a build
- * runs, this tab polls the builds list every 5s and narrates each
- * status change (planning → generating → testing → publishing →
- * deploying → verifying → live/failed), exactly as the server reports
- * it — never claiming success early. A follow-up message on a live app
- * is sent as an edit; a failed build offers Retry; errors are shown
- * verbatim with the fix path. Chat history is stored only on this
- * phone, per host, newest 60 messages.
+ * Top of the tab is the task list: every past Agent Bera build with its
+ * status badge, tap to open the detail. The big "+ New task" button
+ * focuses the composer. Below, the chat: the user talks in plain
+ * language (English, Kiswahili or Sheng — the prompt goes to the server
+ * exactly as written). Before anything is built, the chat shows a
+ * confirmation card and only "Build it" calls POST /agent-bera/builds;
+ * the server itself has no plan-approval step, so the confirmation
+ * happens here, before the call. While a build runs, this tab polls the
+ * builds list every 5s and narrates each status change (planning →
+ * generating → testing → publishing → deploying → verifying →
+ * live/failed), exactly as the server reports it — never claiming
+ * success early. Each agent turn shows "Worked for Xs" (from the
+ * server's createdAt to the turn) and an activity timeline — Build →
+ * Verification → Publish — built only from real server data (build-log
+ * lines, endpoint-test counts, live-check result, repo, live URL), never
+ * invented commands or files. A follow-up message on a live app is sent
+ * as an edit; a failed build offers Retry; errors are shown verbatim
+ * with the fix path. Chat history is stored only on this phone, per
+ * host, newest 60 messages.
  *
  * Honest limits: no log streaming endpoint exists — polling is the
  * mechanism. No natural-language endpoint exists — intent routing here
@@ -78,6 +89,7 @@ export default function AgentBeraScreen() {
   const [pendingMsgId, setPendingMsgId] = useState<string | null>(null);
   const [showOptions, setShowOptions] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const inputRef = useRef<TextInput>(null);
   const prevStatusRef = useRef<Record<number, string>>({});
   const messagesRef = useRef<ChatMessage[]>([]);
   messagesRef.current = messages;
@@ -482,6 +494,8 @@ export default function AgentBeraScreen() {
 
   function renderMessage({ item }: { item: ChatMessage }) {
     const mine = item.role === 'user';
+    const build = !mine && item.buildId ? buildsById(item.buildId) : null;
+    const elapsed = build ? turnElapsedMs(build, item.createdAt) : null;
     return (
       <View style={{ marginBottom: 12, alignItems: mine ? 'flex-end' : 'flex-start' }}>
         <View
@@ -502,6 +516,82 @@ export default function AgentBeraScreen() {
         </View>
         {item.kind === 'confirm' ? renderConfirmCard(item) : null}
         {item.kind === 'build' && item.buildId ? renderBuildCard(item.buildId) : null}
+        {build ? (
+          <View
+            style={{
+              maxWidth: '88%',
+              marginTop: 6,
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
+              borderRadius: 12,
+              padding: 10,
+            }}
+          >
+            {elapsed !== null && elapsed >= 1000 ? (
+              <Text style={{ color: colors.faint, fontSize: 12, fontWeight: '700', marginBottom: 4 }}>
+                Worked for {formatElapsedMs(elapsed)}
+              </Text>
+            ) : null}
+            <AgentTimeline build={build} />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
+  /** Task list above the chat: past builds with status badges, tap for detail. */
+  function renderTaskList() {
+    return (
+      <View style={{ marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700', flex: 1 }}>
+            Tasks{builds.length > 0 ? ` (${builds.length})` : ''}
+          </Text>
+          <Pressable
+            onPress={() => {
+              inputRef.current?.focus();
+              listRef.current?.scrollToEnd({ animated: true });
+            }}
+            style={{
+              backgroundColor: colors.red,
+              borderRadius: 999,
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>+ New task</Text>
+          </Pressable>
+        </View>
+        {builds.length === 0 ? (
+          <Text style={[shared.mutedText, { marginTop: 8 }]}>
+            No Agent Bera tasks yet — describe a website below and I&apos;ll build it.
+          </Text>
+        ) : (
+          <View style={{ marginTop: 8, gap: 8 }}>
+            {builds.map((b) => (
+              <Pressable
+                key={b.id}
+                onPress={() => router.push(`/agent-bera/${b.id}`)}
+                style={[shared.card, { marginTop: 0, padding: 12 }]}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', flex: 1 }} numberOfLines={1}>
+                    {b.name}
+                  </Text>
+                  <StatusBadge status={b.status} />
+                </View>
+                <Text style={[shared.mutedText, { marginTop: 4 }]} numberOfLines={1}>
+                  {b.prompt}
+                </Text>
+                <Text style={{ color: colors.faint, fontSize: 12, marginTop: 2 }}>
+                  {relativeTime(b.createdAt)}
+                  {b.publicUrl ? ` · ${b.publicUrl}` : ''}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </View>
     );
   }
@@ -531,6 +621,7 @@ export default function AgentBeraScreen() {
         data={messages}
         keyExtractor={(m) => m.id}
         renderItem={renderMessage}
+        ListHeaderComponent={renderTaskList}
         contentContainerStyle={{ padding: 16, paddingBottom: 8 }}
         ListEmptyComponent={
           !historyReady ? <ActivityIndicator color={colors.red} style={{ marginTop: 40 }} /> : null
@@ -552,6 +643,7 @@ export default function AgentBeraScreen() {
 
       <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: 16, alignItems: 'flex-end' }}>
         <TextInput
+          ref={inputRef}
           style={[shared.input, { flex: 1, minHeight: 48, maxHeight: 120 }]}
           value={input}
           onChangeText={setInput}
