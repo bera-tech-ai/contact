@@ -14,9 +14,10 @@ import {
   mergeEnvFields,
   validateEnvFields,
   varMeta,
-  parseSettingToggles,
-  toggleEnvVars,
-  toggleValueFromEnv,
+  parseEnvFields,
+  booleanFieldValueFromEnv,
+  textFieldValueFromEnv,
+  envVarsFromFieldValues,
   parseMetrics,
   parsePairingCode,
   parsePlatformStatus,
@@ -110,40 +111,72 @@ describe('parseWebDeployment', () => {
   });
 });
 
-describe('parseBot settingToggles', () => {
-  it('parses toggles from a Bera AI bot payload, defaults to [] otherwise', () => {
+describe('parseBot envFields', () => {
+  it('parses typed fields from a Bera AI bot payload, defaults to [] otherwise', () => {
     const b = parseBot({
       id: 3,
       name: 'Bera AI',
-      settingToggles: [
-        { env: 'BERA_STATUS_VIEW', label: 'Status view', desc: 'Auto-view statuses', default: true },
-        { env: 'BERA_AUTOTYPING', label: 'Auto-typing', desc: 'Show typing', default: true },
-        { env: 'BERA_CHATBERA', label: 'ChatBera', desc: 'AI replies as you', default: false },
+      envFields: [
+        { env: 'OWNER_NUMBER', type: 'text', label: 'Owner number', desc: 'Your number', required: true },
+        { env: 'AUTO_STATUS_VIEW', type: 'boolean', label: 'Status view', desc: 'Auto-view statuses', default: true },
+        { env: 'CHATBERA', type: 'boolean', label: 'ChatBera', desc: 'AI replies as you', default: true },
+        { env: 'GROQ_API_KEY', type: 'secret', label: 'Groq API key', desc: 'AI provider key' },
+        { env: 'BAD', type: 'toggle', label: 'Bad type', desc: 'dropped' },
+        { env: 'NO_LABEL', type: 'text', desc: 'dropped' },
       ],
     });
-    expect(b?.settingToggles).toHaveLength(3);
-    expect(b?.settingToggles[0]).toEqual({
-      env: 'BERA_STATUS_VIEW',
+    expect(b?.envFields).toHaveLength(4);
+    expect(b?.envFields[0]).toEqual({
+      env: 'OWNER_NUMBER',
+      type: 'text',
+      label: 'Owner number',
+      desc: 'Your number',
+      required: true,
+    });
+    expect(b?.envFields[1]).toEqual({
+      env: 'AUTO_STATUS_VIEW',
+      type: 'boolean',
       label: 'Status view',
       desc: 'Auto-view statuses',
       default: true,
     });
-    expect(parseBot({ id: 4, name: 'Other' })?.settingToggles).toEqual([]);
-    expect(parseSettingToggles('nope')).toEqual([]);
-    expect(parseSettingToggles([{ env: 'X' }])).toEqual([]);
+    expect(parseBot({ id: 4, name: 'Other' })?.envFields).toEqual([]);
+    expect(parseEnvFields('nope')).toEqual([]);
+    expect(parseEnvFields([{ env: 'X' }])).toEqual([]);
   });
 
-  it('toggleValueFromEnv falls back to default; toggleEnvVars encodes true/false', () => {
-    const view = { env: 'BERA_STATUS_VIEW', label: 'Status view', desc: '', default: true };
-    const like = { env: 'BERA_STATUS_LIKE', label: 'Status like', desc: '', default: false };
-    expect(toggleValueFromEnv({}, view)).toBe(true);
-    expect(toggleValueFromEnv({}, like)).toBe(false);
-    expect(toggleValueFromEnv({ BERA_STATUS_VIEW: '0' }, view)).toBe(false);
-    expect(toggleValueFromEnv({ BERA_STATUS_LIKE: '1' }, like)).toBe(true);
-    expect(toggleValueFromEnv({ BERA_STATUS_VIEW: 'false' }, view)).toBe(false);
-    expect(toggleEnvVars({ BERA_STATUS_VIEW: true, BERA_STATUS_LIKE: false })).toEqual({
-      BERA_STATUS_VIEW: 'true',
-      BERA_STATUS_LIKE: 'false',
+  it('booleanFieldValueFromEnv falls back to default; textFieldValueFromEnv falls back to default', () => {
+    const view = { env: 'AUTO_STATUS_VIEW', type: 'boolean', label: 'Status view', desc: '', default: true } as const;
+    const like = { env: 'AUTO_STATUS_LIKE', type: 'boolean', label: 'Status like', desc: '', default: false } as const;
+    const prefix = { env: 'PREFIX', type: 'text', label: 'Prefix', desc: '', default: '.' } as const;
+    const owner = { env: 'OWNER_NUMBER', type: 'text', label: 'Owner', desc: '', required: true } as const;
+    expect(booleanFieldValueFromEnv({}, view)).toBe(true);
+    expect(booleanFieldValueFromEnv({}, like)).toBe(false);
+    expect(booleanFieldValueFromEnv({ AUTO_STATUS_VIEW: '0' }, view)).toBe(false);
+    expect(booleanFieldValueFromEnv({ AUTO_STATUS_LIKE: '1' }, like)).toBe(true);
+    expect(booleanFieldValueFromEnv({ AUTO_STATUS_VIEW: 'false' }, view)).toBe(false);
+    expect(textFieldValueFromEnv({}, prefix)).toBe('.');
+    expect(textFieldValueFromEnv({ PREFIX: '!' }, prefix)).toBe('!');
+    expect(textFieldValueFromEnv({}, owner)).toBe('');
+  });
+
+  it('envVarsFromFieldValues encodes booleans as true/false and drops empty text', () => {
+    const fields = [
+      { env: 'OWNER_NUMBER', type: 'text', label: 'Owner', desc: '' },
+      { env: 'PREFIX', type: 'text', label: 'Prefix', desc: '', default: '.' },
+      { env: 'AUTO_STATUS_VIEW', type: 'boolean', label: 'View', desc: '', default: true },
+      { env: 'AUTO_STATUS_LIKE', type: 'boolean', label: 'Like', desc: '', default: false },
+      { env: 'GROQ_API_KEY', type: 'secret', label: 'Groq', desc: '' },
+    ] as const;
+    expect(
+      envVarsFromFieldValues(
+        { OWNER_NUMBER: '254712345678', PREFIX: '', AUTO_STATUS_VIEW: true, AUTO_STATUS_LIKE: false, GROQ_API_KEY: '' },
+        fields as never,
+      ),
+    ).toEqual({
+      OWNER_NUMBER: '254712345678',
+      AUTO_STATUS_VIEW: 'true',
+      AUTO_STATUS_LIKE: 'false',
     });
   });
 

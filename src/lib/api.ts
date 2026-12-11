@@ -45,12 +45,22 @@ export type DeploymentStatus =
   | 'failed'
   | string;
 
-/** One Bera AI feature toggle — GET /bots/{id} `settingToggles` (openapi.yaml#/components/schemas/BotSettingToggle). */
-export interface BotSettingToggle {
+/**
+ * One Bera AI deploy-time env field — GET /bots/{id} `envFields`
+ * (openapi.yaml#/components/schemas/BeraAiEnvField). The confirmed
+ * per-field design (Bera approved 2026-12-11): identity fields, true/false
+ * feature switches, masked AI keys. Deploy env is starting values only;
+ * the bot's DB wins after the first run and its WhatsApp commands flip
+ * settings live. Anti-delete stays per-chat via .antidelete — no field.
+ */
+export type BeraAiEnvFieldType = 'boolean' | 'text' | 'secret';
+export interface BeraAiEnvField {
   env: string;
+  type: BeraAiEnvFieldType;
   label: string;
   desc: string;
-  default: boolean;
+  default?: string | boolean;
+  required?: boolean;
 }
 
 export interface Bot {
@@ -67,8 +77,8 @@ export interface Bot {
   startCommand: string | null;
   version: number;
   createdAt: string;
-  /** Bera AI (cloud-bera) feature toggles; empty for every other bot. */
-  settingToggles: BotSettingToggle[];
+  /** Bera AI (cloud-bera) per-field env definitions; empty for every other bot. */
+  envFields: BeraAiEnvField[];
 }
 
 /** Bot (WhatsApp) deployment — openapi.yaml#/components/schemas/Deployment. */
@@ -266,36 +276,53 @@ export function parseBot(raw: unknown): Bot | null {
     startCommand: asString(raw.startCommand),
     version: asNumber(raw.version) ?? 0,
     createdAt: asString(raw.createdAt) ?? '',
-    settingToggles: parseSettingToggles(raw.settingToggles),
+    envFields: parseEnvFields(raw.envFields),
   };
 }
 
-/** Parse the `settingToggles` array from a bot payload; anything malformed → []. */
-export function parseSettingToggles(raw: unknown): BotSettingToggle[] {
+/** Parse the `envFields` array from a bot payload; anything malformed → []. */
+export function parseEnvFields(raw: unknown): BeraAiEnvField[] {
   if (!Array.isArray(raw)) return [];
-  const out: BotSettingToggle[] = [];
+  const out: BeraAiEnvField[] = [];
   for (const item of raw) {
     if (!isRecord(item)) continue;
     const env = asString(item.env);
+    const type = asString(item.type);
     const label = asString(item.label);
     const desc = asString(item.desc);
-    if (!env || !label || desc === null) continue;
-    out.push({ env, label, desc, default: item.default === true });
+    if (!env || (type !== 'boolean' && type !== 'text' && type !== 'secret') || !label || desc === null)
+      continue;
+    const field: BeraAiEnvField = { env, type, label, desc };
+    if (typeof item.default === 'string' || typeof item.default === 'boolean')
+      field.default = item.default;
+    if (item.required === true) field.required = true;
+    out.push(field);
   }
   return out;
 }
 
-/** Resolve one toggle's effective value from a stored env map (unset → default). */
-export function toggleValueFromEnv(
+/** Resolve one boolean field's effective value from a stored env map (unset → default). */
+export function booleanFieldValueFromEnv(
   env: Record<string, string> | null | undefined,
-  toggle: BotSettingToggle,
+  field: BeraAiEnvField,
 ): boolean {
-  const raw = env?.[toggle.env];
-  if (raw == null || raw.trim() === '') return toggle.default;
+  const raw = env?.[field.env];
+  if (raw == null || raw.trim() === '')
+    return typeof field.default === 'boolean' ? field.default : false;
   const v = raw.trim().toLowerCase();
   if (v === '1' || v === 'true' || v === 'yes' || v === 'on') return true;
   if (v === '0' || v === 'false' || v === 'no' || v === 'off') return false;
-  return toggle.default;
+  return typeof field.default === 'boolean' ? field.default : false;
+}
+
+/** Resolve one text/secret field's effective value from a stored env map (unset → default or ''). */
+export function textFieldValueFromEnv(
+  env: Record<string, string> | null | undefined,
+  field: BeraAiEnvField,
+): string {
+  const raw = env?.[field.env];
+  if (raw != null && raw.trim() !== '') return raw;
+  return typeof field.default === 'string' ? field.default : '';
 }
 
 /** Parse typed boolean text: true/false, 1/0, on/off, yes/no — anything else → null. */
@@ -306,9 +333,36 @@ export function parseBoolText(text: string): boolean | null {
   return null;
 }
 
-/** Encode toggle choices as env vars ("true"/"false") for deploy / PUT /deployments/{id}/env. */
-export function toggleEnvVars(values: Record<string, boolean>): Record<string, string> {
-  return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v ? 'true' : 'false']));
+/**
+ * Encode env-field choices as env vars for deploy / PUT /deployments/{id}/env.
+ * Booleans always go out as "true"/"false"; empty text/secret fields are
+ * dropped so the bot's built-in defaults apply.
+ */
+export function envVarsFromFieldValues(
+  values: Record<string, string | boolean>,
+  fields?: BeraAiEnvField[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const list = fields ?? [];
+  // With a field list, only known fields are encoded (in list order);
+  // without one, every boolean is encoded and non-empty text kept.
+  const entries = list.length > 0 ? list.map((f) => [f.env, values[f.env]] as const) : Object.entries(values);
+  for (const [env, v] of entries) {
+    const field = list.find((f) => f.env === env);
+    const isBool = field ? field.type === 'boolean' : typeof v === 'boolean';
+    if (isBool) {
+      const b =
+        typeof v === 'boolean'
+          ? v
+          : typeof field?.default === 'boolean'
+            ? field.default
+            : false;
+      out[env] = b ? 'true' : 'false';
+    } else if (typeof v === 'string' && v.trim() !== '') {
+      out[env] = v.trim();
+    }
+  }
+  return out;
 }
 
 export function parseWebDeployment(raw: unknown): WebDeployment | null {

@@ -6,10 +6,10 @@ import { ToggleField } from '../src/components/ToggleField';
 import {
   ApiError,
   deploymentName,
+  envVarsFromFieldValues,
   isSecretVar,
   mergeEnvFields,
   parseEnvText,
-  toggleEnvVars,
   validateEnvFields,
   varMeta,
   type AnyDeployment,
@@ -46,21 +46,53 @@ export default function DeployNewScreen() {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<AnyDeployment | null>(null);
   const [pollStatus, setPollStatus] = useState<string | null>(null);
-  // Bera AI feature toggles (bot.settingToggles from GET /api/bots).
-  // Pre-filled from each toggle's default; sent as env vars "true"/"false".
-  const [toggleValues, setToggleValues] = useState<Record<string, boolean>>({});
+  // Bera AI env fields (bot.envFields from GET /api/bots) — identity,
+  // feature switches, masked AI keys. Pre-filled from each field's
+  // default; deploy env is starting values only (the bot's DB wins after
+  // the first run; its WhatsApp commands flip settings live).
+  const [envFieldValues, setEnvFieldValues] = useState<Record<string, string | boolean>>({});
+  // PHONE_NUMBER (the pairing number, a template var) is pre-filled from
+  // OWNER_NUMBER so Bera types his number once — until he edits it by hand.
+  const [phoneEdited, setPhoneEdited] = useState(false);
   useEffect(() => {
-    if (selectedBot && selectedBot.settingToggles.length > 0) {
-      setToggleValues(
-        Object.fromEntries(selectedBot.settingToggles.map((t) => [t.env, t.default])),
+    if (selectedBot && selectedBot.envFields.length > 0) {
+      setEnvFieldValues(
+        Object.fromEntries(
+          selectedBot.envFields.map((f) => [
+            f.env,
+            f.type === 'boolean'
+              ? typeof f.default === 'boolean'
+                ? f.default
+                : false
+              : typeof f.default === 'string'
+                ? f.default
+                : '',
+          ]),
+        ),
       );
     } else {
-      setToggleValues({});
+      setEnvFieldValues({});
     }
     // Fresh blank fields whenever the template changes.
     setFieldValues({});
     setEnvText('');
+    setPhoneEdited(false);
   }, [selectedBot]);
+
+  function setTemplateVar(key: string, value: string) {
+    if (key === 'PHONE_NUMBER') setPhoneEdited(true);
+    setFieldValues((p) => ({ ...p, [key]: value }));
+  }
+
+  function handleEnvFieldChange(env: string, value: string | boolean) {
+    setEnvFieldValues((prev) => ({ ...prev, [env]: value }));
+    if (env === 'OWNER_NUMBER' && typeof value === 'string' && selectedBot && !phoneEdited) {
+      const hasPhoneVar =
+        varMeta(selectedBot.requiredVars).some((v) => v.key === 'PHONE_NUMBER') ||
+        varMeta(selectedBot.optionalVars).some((v) => v.key === 'PHONE_NUMBER');
+      if (hasPhoneVar) setFieldValues((p) => ({ ...p, PHONE_NUMBER: value }));
+    }
+  }
 
   useEffect(() => {
     client
@@ -110,10 +142,16 @@ export default function DeployNewScreen() {
       setError(errors.join('\n'));
       return;
     }
-    // Per-field validation for bots: required vars must be filled.
+    // Per-field validation for bots: required template vars + required
+    // Bera AI fields (OWNER_NUMBER) must be filled.
     if (kind === 'bot' && selectedBot) {
       const requiredKeys = varMeta(selectedBot.requiredVars).map((v) => v.key);
       const fieldErrors = validateEnvFields(fieldValues, requiredKeys);
+      const requiredEnvKeys = selectedBot.envFields.filter((f) => f.required).map((f) => f.env);
+      const envTextValues = Object.fromEntries(
+        Object.entries(envFieldValues).map(([k, v]) => [k, typeof v === 'string' ? v : '']),
+      );
+      fieldErrors.push(...validateEnvFields(envTextValues, requiredEnvKeys));
       if (fieldErrors.length > 0) {
         setError(fieldErrors.join('\n'));
         return;
@@ -130,11 +168,29 @@ export default function DeployNewScreen() {
           setBusy(false);
           return;
         }
+        // If the pairing number was never typed, take it from OWNER_NUMBER.
+        const deployFields = { ...fieldValues };
+        const ownerNumber = envFieldValues.OWNER_NUMBER;
+        const hasPhoneVar =
+          varMeta(selectedBot.requiredVars).some((v) => v.key === 'PHONE_NUMBER') ||
+          varMeta(selectedBot.optionalVars).some((v) => v.key === 'PHONE_NUMBER');
+        if (
+          hasPhoneVar &&
+          !(deployFields.PHONE_NUMBER ?? '').trim() &&
+          typeof ownerNumber === 'string' &&
+          ownerNumber.trim() !== ''
+        ) {
+          deployFields.PHONE_NUMBER = ownerNumber.trim();
+        }
         const d = await client.createBotDeployment({
           botId: selectedBot.id,
           // Per-field values + advanced text (advanced wins on conflict);
-          // feature toggles go out as env vars "true"/"false" and always win.
-          envVars: { ...mergeEnvFields(fieldValues, advancedEnv), ...toggleEnvVars(toggleValues) },
+          // Bera AI env fields go out as env vars — booleans "true"/"false",
+          // empty text dropped — and always win.
+          envVars: {
+            ...mergeEnvFields(deployFields, advancedEnv),
+            ...envVarsFromFieldValues(envFieldValues, selectedBot.envFields),
+          },
           customName: name.trim() || undefined,
         });
         setCreated(d);
@@ -280,7 +336,7 @@ export default function DeployNewScreen() {
                   <TextInput
                     style={[shared.input, { marginTop: 6 }]}
                     value={fieldValues[v.key] ?? ''}
-                    onChangeText={(t) => setFieldValues((p) => ({ ...p, [v.key]: t }))}
+                    onChangeText={(t) => setTemplateVar(v.key, t)}
                     placeholder={v.desc || v.key}
                     placeholderTextColor={colors.faint}
                     autoCapitalize="none"
@@ -301,7 +357,7 @@ export default function DeployNewScreen() {
                   <TextInput
                     style={[shared.input, { marginTop: 6 }]}
                     value={fieldValues[v.key] ?? ''}
-                    onChangeText={(t) => setFieldValues((p) => ({ ...p, [v.key]: t }))}
+                    onChangeText={(t) => setTemplateVar(v.key, t)}
                     placeholder={v.desc || v.key}
                     placeholderTextColor={colors.faint}
                     autoCapitalize="none"
@@ -334,33 +390,97 @@ export default function DeployNewScreen() {
           />
           <Text style={[shared.mutedText, { marginTop: 8 }]}>
             One KEY=value per line. Keys must match [A-Za-z_][A-Za-z0-9_]*. Values typed
-            here override the fields above; bot feature toggles always win. For bots,
+            here override the fields above; Bera AI settings always win. For bots,
             SESSION_ID is locked after deploy and must match the template&apos;s required
             prefix.
           </Text>
         </>
       ) : null}
 
-      {kind === 'bot' && selectedBot && selectedBot.settingToggles.length > 0 ? (
+      {kind === 'bot' && selectedBot && selectedBot.envFields.length > 0 ? (
         <>
-          <Text style={shared.sectionTitle}>Bot features</Text>
+          <Text style={shared.sectionTitle}>Bera AI settings</Text>
           <Text style={shared.mutedText}>
-            Set these before deploying. You can change them later from the deployment&apos;s
-            Bot features section (takes effect after a restart) or live from WhatsApp with
-            the bot&apos;s own commands, once that bot update lands.
+            Starting values only — the bot&apos;s own settings win after the first run, and
+            its WhatsApp commands flip them live. Anti-delete stays per-chat, with
+            .antidelete. You can change these later from the deployment&apos;s Bera AI
+            settings section (takes effect after a restart).
           </Text>
-          <View style={[shared.card, { marginTop: 12 }]}>
-            {selectedBot.settingToggles.map((t) => (
-              <ToggleField
-                key={t.env}
-                label={t.label}
-                desc={t.desc}
-                envLine={`${t.env} · default ${t.default ? 'on' : 'off'}`}
-                value={toggleValues[t.env] ?? t.default}
-                onChange={(v) => setToggleValues((prev) => ({ ...prev, [t.env]: v }))}
-              />
-            ))}
-          </View>
+          {selectedBot.envFields.filter((f) => f.type === 'text').length > 0 ? (
+            <>
+              <Text style={[shared.sectionTitle, { fontSize: 15 }]}>Your details</Text>
+              {selectedBot.envFields
+                .filter((f) => f.type === 'text')
+                .map((f) => (
+                  <View key={f.env} style={{ marginBottom: 12 }}>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>
+                      {f.label}
+                      {f.required ? ' *' : ''}
+                    </Text>
+                    <Text style={[shared.mutedText, { marginTop: 2 }]}>{f.desc}</Text>
+                    <TextInput
+                      style={[shared.input, { marginTop: 6 }]}
+                      value={typeof envFieldValues[f.env] === 'string' ? (envFieldValues[f.env] as string) : ''}
+                      onChangeText={(t) => handleEnvFieldChange(f.env, t)}
+                      placeholder={f.desc}
+                      placeholderTextColor={colors.faint}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType={f.env.includes('NUMBER') ? 'phone-pad' : 'default'}
+                    />
+                  </View>
+                ))}
+            </>
+          ) : null}
+          {selectedBot.envFields.filter((f) => f.type === 'boolean').length > 0 ? (
+            <>
+              <Text style={[shared.sectionTitle, { fontSize: 15 }]}>Bot features</Text>
+              <View style={[shared.card, { marginTop: 12 }]}>
+                {selectedBot.envFields
+                  .filter((f) => f.type === 'boolean')
+                  .map((f) => (
+                    <ToggleField
+                      key={f.env}
+                      label={f.label}
+                      desc={f.desc}
+                      envLine={`${f.env} · default ${f.default === true ? 'on' : 'off'}`}
+                      value={
+                        typeof envFieldValues[f.env] === 'boolean'
+                          ? (envFieldValues[f.env] as boolean)
+                          : f.default === true
+                      }
+                      onChange={(v) => handleEnvFieldChange(f.env, v)}
+                    />
+                  ))}
+              </View>
+            </>
+          ) : null}
+          {selectedBot.envFields.filter((f) => f.type === 'secret').length > 0 ? (
+            <>
+              <Text style={[shared.sectionTitle, { fontSize: 15 }]}>AI keys</Text>
+              <Text style={shared.mutedText}>Optional — leave blank if unused.</Text>
+              {selectedBot.envFields
+                .filter((f) => f.type === 'secret')
+                .map((f) => (
+                  <View key={f.env} style={{ marginBottom: 12 }}>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>
+                      {f.label}
+                    </Text>
+                    <Text style={[shared.mutedText, { marginTop: 2 }]}>{f.desc}</Text>
+                    <TextInput
+                      style={[shared.input, { marginTop: 6 }]}
+                      value={typeof envFieldValues[f.env] === 'string' ? (envFieldValues[f.env] as string) : ''}
+                      onChangeText={(t) => handleEnvFieldChange(f.env, t)}
+                      placeholder={f.desc}
+                      placeholderTextColor={colors.faint}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      secureTextEntry
+                    />
+                  </View>
+                ))}
+            </>
+          ) : null}
         </>
       ) : null}
 
