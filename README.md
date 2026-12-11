@@ -1,20 +1,19 @@
-# BeraHost — mobile app (v1.1.0)
+# BeraHost — mobile app (v1.1.2)
 
 Expo React Native app for managing BeraHost deployments from your phone:
 view bots and web apps, read logs, start / stop / delete, and deploy new
 ones. Design follows the approved mockup: near-black `#050505`, dark cards,
 red `#FF151B` sparingly, white primary buttons.
 
-**Status: v1.1.0 built locally. Not phone-verified yet.** No APK has been built
-or tested on a real phone.
+**Status: v1.1.2. Not phone-verified yet.** APKs are built by GitHub Actions on every `v*` tag.
 
 ## Hosts
 
 - New (default): `https://berahost-fbeiqtj7.manus.space`
 - Old: `https://berahost-gbyspbc3.manus.space`
 
-The two hosts run separate databases. Switch host in Profile — the API key
-is per-host, so you will be asked to paste the key for the host you pick.
+The two hosts run separate databases. Switch host in Profile — the login and
+API key are per-host, so you will be asked to log in again for the host you pick.
 
 ## Setup
 
@@ -47,9 +46,12 @@ Without a valid key the app shows the setup screen only — no demo data.
 - **Bots** — public marketplace from `/bots` (featured first, search), bot detail
   (`GET /bots/{id}`) with required/optional vars and session guide link, and
   "Deploy this bot" → prefilled Deploy new.
-- **Agent Bera** — build list (polls while a build is in flight), create build
-  (prompt, env vars, built-in database, external API URL), build detail with
-  Redeploy / Retry / Edit / env vars and build log.
+- **Agent Bera** — a chat, like Bera AI on WhatsApp: describe a website in plain
+  language (English, Kiswahili or Sheng), confirm the plan in chat, then it
+  builds, tests and deploys while narrating each step honestly. Follow-ups on a
+  live app are sent as edits. Quick prompts, build cards with live URL,
+  Redeploy / Retry, and the build log + endpoint test results on the detail
+  screen. Chat history stays on the phone (newest 60 messages).
 - **Deployment detail** — status, repo/URL/slug, storage, uptime (bots only,
   from `/metrics`, shown only while running), logs viewer with refresh, search
   and export (bots only), Start / Stop / Delete (confirm dialog). Restart is
@@ -64,25 +66,24 @@ Without a valid key the app shows the setup screen only — no demo data.
   answers 402 without one). Accepts `?kind=bot|web&botId=N` deep links.
 - **Activity** — notifications from `/api/notifications`. There is no
   deployment event-history endpoint for API keys, so the screen says so.
-- **Profile** — host selector, subscription + plans from
-  `/api/subscriptions/status` and `/api/subscriptions/plans`, plan usage bars,
-  platform status from `/api/status`, link to Payments, sign out.
+- **Profile** — signed-in account (from `/auth/me`), host selector,
+  subscription + plans from `/api/subscriptions/status` and
+  `/api/subscriptions/plans`, plan usage bars, platform status from `/api/status`,
+  link to Payments, sign out.
 - **More** — API Keys (list/create/revoke; the secret is shown once with copy),
   Support (tickets + replies), Teams (create/join/remove/regenerate invite),
-  Referrals (code, progress, rewards — the endpoints are session-only in
-  practice, see API.md), Payments (history + PayHero subscribe with status
-  check), GitHub (status + repos + branches; connect is an OAuth web flow),
-  Leaderboard (public), Submit a bot, Settings (profile/password/photo changes
-  need the website — session-only endpoints).
+  Referrals (code, progress, rewards + claim in the app), Payments (history +
+  PayHero subscribe with status check), GitHub (status + repos + branches;
+  connect with a personal access token), Leaderboard (public + your score),
+  Submit a bot, Settings (profile name/phone and password change in the app;
+  photo changes still need the website).
 
 ## What the API does NOT provide (v1.1.0 is honest about these)
 
 See [API.md](API.md) for the full endpoint inventory with source
 file:line references. In short: no restart endpoint, no uptime percentage,
-no web-deployment logs, no activity/audit feed for API keys, referrals and
-reward claiming need a website session (the routes are session-only despite
-the spec), GitHub connect/disconnect and profile/password/photo changes need
-the website, no push alerts.
+no web-deployment logs, no activity/audit feed for API keys, profile photo
+changes and GitHub OAuth/webhooks need the website, no push alerts.
 
 ## Release (APK)
 
@@ -93,7 +94,7 @@ tags. To release:
 
 ```sh
 git push origin main            # after approval
-git checkout -b release/v1.1.0  # or: git tag v1.1.0 && git push origin v1.1.0
+git checkout -b release/v1.1.2  # or: git tag v1.1.2 && git push origin v1.1.2
 ```
 
 Target repo: `bera-tech-ai/contact` (public). The APK is built by GitHub

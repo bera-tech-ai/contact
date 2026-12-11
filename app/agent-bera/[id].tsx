@@ -180,6 +180,59 @@ export default function AgentBuildDetailScreen() {
         </Pressable>
       ) : null}
 
+      {build.testResults ? (
+        <>
+          <Text style={shared.sectionTitle}>Endpoint tests</Text>
+          <View style={shared.card}>
+            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>
+              {build.testResults.results.filter((r) => r.ok).length}/
+              {build.testResults.results.length} checks passed
+              {build.testResults.testedAt ? ` · ${new Date(build.testResults.testedAt).toLocaleString()}` : ''}
+            </Text>
+            {build.testResults.results
+              .filter((r) => !r.ok)
+              .map((r) => (
+                <Text key={r.name} style={[shared.errorText, { marginTop: 8 }]}>
+                  ✕ {r.name}
+                  {r.detail ? ` — ${r.detail}` : ''}
+                </Text>
+              ))}
+            {build.testResults.results.every((r) => r.ok) ? (
+              <Text style={[shared.mutedText, { marginTop: 8 }]}>
+                Every endpoint check passed before publishing.
+              </Text>
+            ) : null}
+          </View>
+        </>
+      ) : null}
+
+      {build.liveCheck ? (
+        <>
+          <Text style={shared.sectionTitle}>Live check</Text>
+          <View style={shared.card}>
+            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>
+              {build.liveCheck.ok === true
+                ? 'Passed'
+                : build.liveCheck.ok === false
+                  ? 'Reported problems'
+                  : 'No result yet'}
+              {build.liveCheck.status ? ` · HTTP ${build.liveCheck.status}` : ''}
+            </Text>
+            {build.liveCheck.url ? (
+              <Text style={[shared.mutedText, { marginTop: 4 }]}>{build.liveCheck.url}</Text>
+            ) : null}
+            {(build.liveCheck.checks ?? [])
+              .filter((c) => !c.ok)
+              .map((c) => (
+                <Text key={c.name} style={[shared.errorText, { marginTop: 8 }]}>
+                  ✕ {c.name}
+                  {c.detail ? ` — ${c.detail}` : ''}
+                </Text>
+              ))}
+          </View>
+        </>
+      ) : null}
+
       <Text style={shared.sectionTitle}>Actions</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <ActionButton

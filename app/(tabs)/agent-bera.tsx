@@ -1,8 +1,17 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
-import { EmptyState } from '../../src/components/EmptyState';
-import { ErrCard, Field } from '../../src/components/kit';
+import * as Linking from 'expo-linking';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Field } from '../../src/components/kit';
 import { shared } from '../../src/components/styles';
 import { StatusBadge } from '../../src/components/StatusBadge';
 import {
@@ -11,192 +20,553 @@ import {
   parseEnvText,
   type AgentBuild,
 } from '../../src/lib/api';
+import {
+  AGENT_GREETING,
+  AGENT_HELP_TEXT,
+  QUICK_PROMPTS,
+  detectIntent,
+  newMessage,
+  statusNarration,
+  trimMessages,
+  type ChatMessage,
+} from '../../src/lib/agentChat';
+import { loadChatHistory, saveChatHistory, clearChatHistory } from '../../src/lib/storage';
 import { colors } from '../../src/lib/theme';
 import { useSession } from '../../src/state/session';
 
+interface PendingBuild {
+  prompt: string;
+  useBuiltinDb: boolean;
+  apiUrl: string;
+  envText: string;
+}
+
+const IN_FLIGHT = AGENT_BUILD_IN_FLIGHT as readonly string[];
+
+/**
+ * Agent Bera, as a chat — the way Bera AI works on WhatsApp.
+ *
+ * The user talks in plain language (English, Kiswahili or Sheng — the
+ * prompt goes to the server exactly as written). Before anything is
+ * built, the chat shows a confirmation card and only "Build it" calls
+ * POST /agent-bera/builds; the server itself has no plan-approval step,
+ * so the confirmation happens here, before the call. While a build
+ * runs, this tab polls the builds list every 5s and narrates each
+ * status change (planning → generating → testing → publishing →
+ * deploying → verifying → live/failed), exactly as the server reports
+ * it — never claiming success early. A follow-up message on a live app
+ * is sent as an edit; a failed build offers Retry; errors are shown
+ * verbatim with the fix path. Chat history is stored only on this
+ * phone, per host, newest 60 messages.
+ *
+ * Honest limits: no log streaming endpoint exists — polling is the
+ * mechanism. No natural-language endpoint exists — intent routing here
+ * is simple keyword rules (see agentChat.ts), the server gets the raw
+ * prompt. Build cards show Deploy/Redeploy/Retry and the live URL from
+ * the server, nothing invented.
+ */
 export default function AgentBeraScreen() {
   const router = useRouter();
-  const { client, apiKey } = useSession();
+  const { client, apiKey, hostId } = useSession();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [builds, setBuilds] = useState<AgentBuild[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [prompt, setPrompt] = useState('');
-  const [envText, setEnvText] = useState('');
-  const [apiUrl, setApiUrl] = useState('');
-  const [useBuiltinDb, setUseBuiltinDb] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingBuild | null>(null);
+  const [pendingMsgId, setPendingMsgId] = useState<string | null>(null);
+  const [showOptions, setShowOptions] = useState(false);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const prevStatusRef = useRef<Record<number, string>>({});
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
 
-  const load = useCallback(async () => {
+  const buildsById = useCallback(
+    (id: number) => builds.find((b) => b.id === id) ?? null,
+    [builds],
+  );
+
+  /** Latest build this chat is talking about (most recent build card). */
+  const latestChatBuild = useCallback((): AgentBuild | null => {
+    for (let i = messagesRef.current.length - 1; i >= 0; i--) {
+      const m = messagesRef.current[i];
+      if (m.buildId) {
+        const b = buildsById(m.buildId);
+        if (b) return b;
+      }
+    }
+    return null;
+  }, [buildsById]);
+
+  const append = useCallback((msg: ChatMessage) => {
+    setMessages((prev) => trimMessages([...prev, msg]));
+  }, []);
+
+  // ---- Load: chat history + builds ----
+  useEffect(() => {
+    (async () => {
+      const saved = await loadChatHistory(hostId);
+      if (saved.length > 0) {
+        setMessages(saved);
+      } else {
+        setMessages([newMessage('agent', AGENT_GREETING, { kind: 'info' })]);
+      }
+      setHistoryReady(true);
+    })();
+  }, [hostId]);
+
+  useEffect(() => {
+    if (historyReady) void saveChatHistory(hostId, messages);
+  }, [messages, historyReady, hostId]);
+
+  const loadBuilds = useCallback(async () => {
     if (!apiKey) return;
-    setError(null);
     try {
-      setBuilds(await client.listAgentBuilds());
+      const list = await client.listAgentBuilds();
+      setBuilds(list);
+      setLoadError(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load Agent Bera builds.');
-    } finally {
-      setLoading(false);
+      setLoadError(e instanceof ApiError ? e.message : 'Could not load Agent Bera builds.');
     }
   }, [client, apiKey]);
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
-      load();
-    }, [load]),
+      loadBuilds();
+    }, [loadBuilds]),
   );
 
-  // Poll while any build is in flight (planning → verifying).
-  React.useEffect(() => {
-    if (!builds.some((b) => (AGENT_BUILD_IN_FLIGHT as readonly string[]).includes(b.status))) {
-      return;
-    }
+  // ---- Poll while any build is in flight; narrate status changes ----
+  useEffect(() => {
+    if (!builds.some((b) => IN_FLIGHT.includes(b.status))) return;
     const t = setInterval(() => {
-      load().catch(() => {});
+      void loadBuilds();
     }, 5000);
     return () => clearInterval(t);
-  }, [builds, load]);
+  }, [builds, loadBuilds]);
 
-  async function create() {
-    const { env, errors } = parseEnvText(envText);
-    if (errors.length > 0) {
-      setFormError(errors.join('\n'));
-      return;
+  useEffect(() => {
+    for (const b of builds) {
+      const prev = prevStatusRef.current[b.id];
+      if (prev === undefined) {
+        prevStatusRef.current[b.id] = b.status;
+        continue;
+      }
+      if (prev === b.status) continue;
+      prevStatusRef.current[b.id] = b.status;
+      const inChat = messagesRef.current.some((m) => m.buildId === b.id);
+      if (!inChat) continue;
+      if (b.status === 'live') {
+        append(
+          newMessage(
+            'agent',
+            `It's live — ${b.name} is up at ${b.publicUrl ?? 'the link below'}. Open it from the card, or tell me what to change and I'll edit it.`,
+            { buildId: b.id, kind: 'build' },
+          ),
+        );
+      } else if (b.status === 'failed') {
+        append(
+          newMessage(
+            'agent',
+            `The build failed.${b.error ? ` The server said: ${b.error}` : ''} You can retry it from the card, or tell me what to change.`,
+            { buildId: b.id, kind: 'build' },
+          ),
+        );
+      } else if (IN_FLIGHT.includes(b.status)) {
+        append(newMessage('agent', `${b.name}: ${statusNarration(b.status)}`, { buildId: b.id }));
+      }
     }
-    if (prompt.trim().length < 8) {
-      setFormError('Describe the website you want in a sentence or two (at least 8 characters).');
+  }, [builds, append]);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      listRef.current?.scrollToEnd({ animated: true });
+    }
+  }, [messages.length]);
+
+  // ---- Fix paths for the errors the server actually returns ----
+  function fixPath(e: ApiError): string {
+    if (e.status === 402) {
+      return ' Fix: an active subscription is needed — subscribe from More → Payments, then try again.';
+    }
+    if (e.status === 409 && e.message.includes('GitHub')) {
+      return ' Fix: connect GitHub from More → GitHub, then try again.';
+    }
+    return '';
+  }
+
+  async function startBuild(p: PendingBuild) {
+    const { env, errors } = parseEnvText(p.envText);
+    if (errors.length > 0) {
+      append(newMessage('agent', `I couldn't use those environment variables:\n${errors.join('\n')}`));
       return;
     }
     setBusy(true);
-    setFormError(null);
     try {
       const b = await client.createAgentBuild({
-        prompt: prompt.trim(),
+        prompt: p.prompt.trim(),
         envVars: Object.keys(env).length > 0 ? env : undefined,
-        useBuiltinDb,
-        apiUrl: apiUrl.trim() || undefined,
+        useBuiltinDb: p.useBuiltinDb,
+        apiUrl: p.apiUrl.trim() || undefined,
       });
-      setPrompt('');
-      setEnvText('');
-      setApiUrl('');
-      setUseBuiltinDb(false);
+      prevStatusRef.current[b.id] = b.status;
+      if (pendingMsgId) {
+        setMessages((prev) => prev.filter((m) => m.id !== pendingMsgId));
+        setPendingMsgId(null);
+      }
+      setPending(null);
+      setShowOptions(false);
+      append(
+        newMessage('agent', `Building ${b.name} — I'll report each step here.`, {
+          buildId: b.id,
+          kind: 'build',
+        }),
+      );
       setBuilds((prev) => [b, ...prev]);
-      router.push(`/agent-bera/${b.id}`);
     } catch (e) {
-      setFormError(
-        e instanceof ApiError
-          ? e.message
-          : 'Could not start the build.',
+      append(
+        newMessage(
+          'agent',
+          e instanceof ApiError ? `I couldn't start the build: ${e.message}${fixPath(e)}` : 'I couldn\'t start the build.',
+        ),
       );
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <View style={shared.screen}>
-      <FlatList
-        data={builds}
-        keyExtractor={(b) => String(b.id)}
-        contentContainerStyle={shared.scroll}
-        ListHeaderComponent={
-          <View style={{ marginBottom: 16 }}>
-            <Text style={shared.heading}>Agent Bera</Text>
-            <Text style={shared.subheading}>
-              Describe a website and Agent Bera builds, tests, publishes and deploys it.
-              Builds run on the server — this list polls while a build is in flight.
-            </Text>
-            {error ? <ErrCard message={error} onRetry={load} /> : null}
+  async function sendEdit(build: AgentBuild, instruction: string) {
+    setBusy(true);
+    try {
+      const edit = await client.editAgentBuild(build.id, instruction);
+      prevStatusRef.current[edit.id] = edit.status;
+      append(
+        newMessage('agent', `Editing ${build.name} — ${instruction}`, {
+          buildId: edit.id,
+          kind: 'build',
+        }),
+      );
+      setBuilds((prev) => [edit, ...prev]);
+    } catch (e) {
+      append(
+        newMessage(
+          'agent',
+          e instanceof ApiError ? `I couldn't start the edit: ${e.message}${fixPath(e)}` : 'I couldn\'t start the edit.',
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
-            <Field
-              label="What should Agent Bera build?"
-              value={prompt}
-              onChangeText={setPrompt}
-              placeholder="e.g. A landing page for my bakery with a menu and contact form"
-              multiline
-            />
-            <Field
-              label="Environment variables (optional, KEY=value per line)"
-              value={envText}
-              onChangeText={setEnvText}
-              placeholder="DATABASE_URL=..."
-              multiline
-            />
-            <Text style={[shared.mutedText, { marginTop: 6 }]}>
-              Only variable names are ever returned by the API — values stay server-side.
-            </Text>
-            <Field
-              label="External API URL (optional)"
-              value={apiUrl}
-              onChangeText={setApiUrl}
-              placeholder="https://api.example.com"
-              keyboardType="url"
-            />
+  async function send(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || busy) return;
+    setInput('');
+    append(newMessage('user', trimmed));
+    const latest = latestChatBuild();
+    const inFlight = !!latest && IN_FLIGHT.includes(latest.status);
+    const intent = detectIntent(trimmed, { latestBuild: latest, latestInFlight: inFlight });
+
+    if (intent === 'help') {
+      append(newMessage('agent', AGENT_HELP_TEXT, { kind: 'info' }));
+      return;
+    }
+    if (intent === 'status') {
+      const b = latest!;
+      append(
+        newMessage(
+          'agent',
+          `${b.name} is ${b.status}.${b.status === 'live' && b.publicUrl ? ` Live at ${b.publicUrl}.` : ''}${b.error ? ` Last error: ${b.error}` : ''}`,
+          { buildId: b.id, kind: 'build' },
+        ),
+      );
+      return;
+    }
+    if (intent === 'edit') {
+      const b = latest!;
+      if (inFlight) {
+        append(
+          newMessage('agent', `${b.name} is still ${b.status} — let it finish first, then tell me what to change.`),
+        );
+        return;
+      }
+      await sendEdit(b, trimmed);
+      return;
+    }
+    // New build: needs a sentence, then a confirmation card — nothing is
+    // sent to the server until the user taps "Build it".
+    if (trimmed.length < 8) {
+      append(
+        newMessage('agent', 'Tell me a bit more — a sentence or two about the website you want, so I build the right thing.'),
+      );
+      return;
+    }
+    if (pending) {
+      append(newMessage('agent', 'You already have a build waiting for confirmation above — tap "Build it" or "Change it" first.'));
+      return;
+    }
+    const p: PendingBuild = { prompt: trimmed, useBuiltinDb: false, apiUrl: '', envText: '' };
+    setPending(p);
+    const msg = newMessage(
+      'agent',
+      `Here's what I'll build:\n${trimmed}\n\nBuilt-in database: off. No extra environment variables. Check it, change the options below if you need them, then tap "Build it".`,
+      { kind: 'confirm' },
+    );
+    setPendingMsgId(msg.id);
+    append(msg);
+  }
+
+  async function runBuildAction(label: string, build: AgentBuild, fn: () => Promise<AgentBuild>) {
+    setBusy(true);
+    try {
+      const updated = await fn();
+      prevStatusRef.current[updated.id] = updated.status;
+      setBuilds((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      append(newMessage('agent', `${label} started for ${updated.name} — status is now ${updated.status}.`, { buildId: updated.id, kind: 'build' }));
+    } catch (e) {
+      append(
+        newMessage('agent', e instanceof ApiError ? `${label} failed: ${e.message}${fixPath(e)}` : `${label} failed.`),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function confirmRedeploy(build: AgentBuild) {
+    Alert.alert(
+      'Redeploy this app?',
+      'The existing deployment is re-cloned from its repository as it stands now. No new repository or deployment is created.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Redeploy', onPress: () => runBuildAction('Redeploy', build, () => client.redeployAgentBuild(build.id)) },
+      ],
+    );
+  }
+
+  async function clearChat() {
+    await clearChatHistory(hostId);
+    setMessages([newMessage('agent', AGENT_GREETING, { kind: 'info' })]);
+    setPending(null);
+    setPendingMsgId(null);
+  }
+
+  function renderBuildCard(buildId: number) {
+    const b = buildsById(buildId);
+    if (!b) return null;
+    const inFlight = IN_FLIGHT.includes(b.status);
+    const canRetry = b.status === 'failed' && !b.repoUrl;
+    return (
+      <View style={[shared.card, { marginTop: 8 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700', flex: 1 }} numberOfLines={1}>
+            {b.name}
+          </Text>
+          <StatusBadge status={b.status} />
+        </View>
+        {b.plan ? (
+          <Text style={[shared.mutedText, { marginTop: 6 }]} numberOfLines={3}>
+            {b.plan}
+          </Text>
+        ) : null}
+        {b.publicUrl ? (
+          <Text style={[shared.mutedText, { marginTop: 4 }]} numberOfLines={1}>
+            {b.publicUrl}
+          </Text>
+        ) : null}
+        {b.error ? (
+          <Text style={[shared.errorText, { marginTop: 4 }]}>{b.error}</Text>
+        ) : null}
+        {inFlight ? (
+          <Text style={[shared.mutedText, { marginTop: 6 }]}>Building — this chat updates every 5 seconds.</Text>
+        ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          {b.publicUrl ? (
+            <Pressable onPress={() => Linking.openURL(b.publicUrl!)} style={shared.outlineButton}>
+              <Text style={shared.outlineButtonText}>Open live site</Text>
+            </Pressable>
+          ) : null}
+          <Pressable onPress={() => router.push(`/agent-bera/${b.id}`)} style={shared.outlineButton}>
+            <Text style={shared.outlineButtonText}>Details & log</Text>
+          </Pressable>
+          {b.webDeploymentId ? (
+            <Pressable onPress={() => confirmRedeploy(b)} disabled={busy} style={shared.outlineButton}>
+              <Text style={shared.outlineButtonText}>Redeploy</Text>
+            </Pressable>
+          ) : null}
+          {canRetry ? (
             <Pressable
-              onPress={() => setUseBuiltinDb((v) => !v)}
-              style={[shared.outlineButton, { marginTop: 14, borderColor: useBuiltinDb ? colors.red : colors.border }]}
+              onPress={() => runBuildAction('Retry', b, () => client.retryAgentBuild(b.id))}
+              disabled={busy}
+              style={shared.outlineButton}
+            >
+              <Text style={shared.outlineButtonText}>Retry</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  function renderConfirmCard(msg: ChatMessage) {
+    if (!pending) return null;
+    return (
+      <View style={[shared.card, { marginTop: 8, borderColor: colors.red }]}>
+        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>Confirm this build</Text>
+        <Text style={[shared.mutedText, { marginTop: 6 }]}>{pending.prompt}</Text>
+        <Pressable
+          onPress={() => setShowOptions((v) => !v)}
+          style={[shared.outlineButton, { marginTop: 12, alignSelf: 'flex-start' }]}
+        >
+          <Text style={shared.outlineButtonText}>{showOptions ? 'Hide options' : 'Options: database, API, env vars'}</Text>
+        </Pressable>
+        {showOptions ? (
+          <View style={{ marginTop: 4 }}>
+            <Pressable
+              onPress={() => setPending({ ...pending, useBuiltinDb: !pending.useBuiltinDb })}
+              style={[shared.outlineButton, { marginTop: 10, borderColor: pending.useBuiltinDb ? colors.red : colors.border }]}
             >
               <Text style={shared.outlineButtonText}>
-                {useBuiltinDb ? '✓ Built-in database: on' : 'Built-in database: off'}
+                {pending.useBuiltinDb ? '✓ Built-in database: on' : 'Built-in database: off'}
               </Text>
             </Pressable>
             <Text style={[shared.mutedText, { marginTop: 6 }]}>
               A built-in database cannot be combined with your own DATABASE_URL.
             </Text>
-            {formError ? (
-              <Text style={[shared.errorText, { marginTop: 12 }]}>{formError}</Text>
-            ) : null}
-            <Pressable
-              onPress={create}
-              disabled={busy}
-              style={[shared.primaryButton, { marginTop: 16, opacity: busy ? 0.6 : 1 }]}
-            >
-              <Text style={shared.primaryButtonText}>{busy ? 'Starting…' : 'Build it'}</Text>
-            </Pressable>
-            <Text style={[shared.mutedText, { marginTop: 8 }]}>
-              Needs an active subscription and a connected GitHub account — the server answers
-              402 / 409 otherwise.
-            </Text>
-          </View>
-        }
-        ListEmptyComponent={
-          loading ? null : (
-            <EmptyState
-              title="No builds yet"
-              body="Agent Bera builds appear here with their live status and URL."
+            <Field
+              label="External API URL (optional)"
+              value={pending.apiUrl}
+              onChangeText={(v) => setPending({ ...pending, apiUrl: v })}
+              placeholder="https://api.example.com"
+              keyboardType="url"
             />
-          )
-        }
-        renderItem={({ item }) => (
+            <Field
+              label="Environment variables (optional, KEY=value per line)"
+              value={pending.envText}
+              onChangeText={(v) => setPending({ ...pending, envText: v })}
+              placeholder={'API_KEY=<redacted>'}
+              multiline
+            />
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           <Pressable
-            onPress={() => router.push(`/agent-bera/${item.id}`)}
-            style={[shared.card, { marginBottom: 10 }]}
+            onPress={() => startBuild(pending)}
+            disabled={busy}
+            style={[shared.primaryButton, { flex: 1, opacity: busy ? 0.6 : 1 }]}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700', flex: 1 }} numberOfLines={1}>
-                {item.name}
-              </Text>
-              <StatusBadge status={item.status} />
-            </View>
-            <Text style={[shared.mutedText, { marginTop: 4 }]} numberOfLines={2}>
-              {item.prompt}
-            </Text>
-            {item.publicUrl ? (
-              <Text style={[shared.mutedText, { marginTop: 4 }]} numberOfLines={1}>
-                {item.publicUrl}
-              </Text>
-            ) : null}
-            {item.error ? (
-              <Text style={[shared.errorText, { marginTop: 4 }]} numberOfLines={2}>
-                {item.error}
-              </Text>
-            ) : null}
+            <Text style={shared.primaryButtonText}>{busy ? 'Starting…' : 'Build it'}</Text>
           </Pressable>
-        )}
-        ListFooterComponent={
-          loading ? <ActivityIndicator color={colors.red} style={{ marginTop: 20 }} /> : null
+          <Pressable
+            onPress={() => {
+              setInput(pending.prompt);
+              setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+              setPending(null);
+              setPendingMsgId(null);
+              setShowOptions(false);
+            }}
+            disabled={busy}
+            style={[shared.outlineButton, { alignSelf: 'center' }]}
+          >
+            <Text style={shared.outlineButtonText}>Change it</Text>
+          </Pressable>
+        </View>
+        <Text style={[shared.mutedText, { marginTop: 8 }]}>
+          Needs an active subscription and a connected GitHub account — the server answers 402 /
+          409 otherwise, and I will show you exactly what it says.
+        </Text>
+      </View>
+    );
+  }
+
+  function renderMessage({ item }: { item: ChatMessage }) {
+    const mine = item.role === 'user';
+    return (
+      <View style={{ marginBottom: 12, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+        <View
+          style={{
+            maxWidth: '88%',
+            backgroundColor: mine ? colors.red : colors.surface,
+            borderColor: colors.border,
+            borderWidth: 1,
+            borderRadius: 14,
+            borderBottomRightRadius: mine ? 4 : 14,
+            borderBottomLeftRadius: mine ? 14 : 4,
+            padding: 12,
+          }}
+        >
+          <Text style={{ color: mine ? '#FFFFFF' : colors.text, fontSize: 15, lineHeight: 21 }}>
+            {item.text}
+          </Text>
+        </View>
+        {item.kind === 'confirm' ? renderConfirmCard(item) : null}
+        {item.kind === 'build' && item.buildId ? renderBuildCard(item.buildId) : null}
+      </View>
+    );
+  }
+
+  return (
+    <View style={[shared.screen, { flex: 1 }]}>
+      <View style={{ padding: 16, paddingBottom: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={[shared.heading, { flex: 1 }]}>Agent Bera</Text>
+          <Pressable onPress={clearChat} style={shared.outlineButton}>
+            <Text style={shared.outlineButtonText}>Clear chat</Text>
+          </Pressable>
+        </View>
+        <Text style={shared.subheading}>
+          Talk to Agent Bera like Bera AI — describe a website and it builds, tests and deploys
+          it, reporting each step honestly.
+        </Text>
+        {loadError ? (
+          <View style={[shared.card, { marginTop: 12, borderColor: colors.red }]}>
+            <Text style={shared.errorText}>{loadError}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <FlatList
+        ref={listRef}
+        data={messages}
+        keyExtractor={(m) => m.id}
+        renderItem={renderMessage}
+        contentContainerStyle={{ padding: 16, paddingBottom: 8 }}
+        ListEmptyComponent={
+          !historyReady ? <ActivityIndicator color={colors.red} style={{ marginTop: 40 }} /> : null
         }
       />
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 44 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, alignItems: 'center' }}>
+        {QUICK_PROMPTS.map((q) => (
+          <Pressable
+            key={q.label}
+            onPress={() => send(q.prompt)}
+            disabled={busy}
+            style={[shared.outlineButton, { opacity: busy ? 0.6 : 1 }]}
+          >
+            <Text style={shared.outlineButtonText}>{q.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: 16, alignItems: 'flex-end' }}>
+        <TextInput
+          style={[shared.input, { flex: 1, minHeight: 48, maxHeight: 120 }]}
+          value={input}
+          onChangeText={setInput}
+          placeholder="Describe a website, or tell me what to change…"
+          placeholderTextColor={colors.faint}
+          multiline
+        />
+        <Pressable
+          onPress={() => send(input)}
+          disabled={busy || !input.trim()}
+          style={[shared.primaryButton, { paddingHorizontal: 20, opacity: busy || !input.trim() ? 0.6 : 1 }]}
+        >
+          <Text style={shared.primaryButtonText}>Send</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }

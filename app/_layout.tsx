@@ -10,12 +10,19 @@ function Gate({ children }: { children: React.ReactNode }) {
   const segments = useSegments();
   const router = useRouter();
 
+  // Auth screens are public: login (default), register, forgot-password,
+  // and setup (manual API-key entry). Everything else needs a session.
+  const onAuthScreen =
+    segments[0] === 'login' ||
+    segments[0] === 'register' ||
+    segments[0] === 'forgot-password' ||
+    segments[0] === 'setup';
+
   useEffect(() => {
     if (!ready) return;
-    const onSetup = segments[0] === 'setup';
-    if (!apiKey && !onSetup) router.replace('/setup');
-    if (apiKey && onSetup) router.replace('/(tabs)');
-  }, [ready, apiKey, segments, router]);
+    if (!apiKey && !onAuthScreen) router.replace('/login');
+    if (apiKey && onAuthScreen) router.replace('/(tabs)');
+  }, [ready, apiKey, segments, router, onAuthScreen]);
 
   if (!ready) {
     return (
@@ -41,6 +48,9 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="register" options={{ headerShown: false }} />
+          <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
           <Stack.Screen name="setup" options={{ headerShown: false }} />
           <Stack.Screen name="deploy-new" options={{ title: 'Deploy new' }} />
           <Stack.Screen name="deployment/[kind]/[id]" options={{ title: 'Deployment' }} />

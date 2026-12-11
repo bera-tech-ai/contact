@@ -21,7 +21,7 @@ old `https://berahost-gbyspbc3.manus.space` — separate databases.
 | `GET /api/healthz` → `{status:"ok"}` | `routes/health.ts:9` | Connectivity check |
 | `GET /api/status` → `{checkedAt, services[]}` | `routes/health.ts:13` | Profile → Platform status (service name + status + detail) |
 | `GET /api/bots` → `Bot[]` | `routes/bots.ts:42` | Deploy new → bot template picker |
-| `GET /api/bots/{id}` | `routes/bots.ts:54` | (available, not wired — list is enough in v1) |
+| `GET /api/bots/{id}` | `routes/bots.ts:54` | Bots tab → bot detail (description, platform, version, required/optional vars, session guide link). Serializers omit `repoUrl`, so the screen says so instead of inventing a URL. |
 | `GET /api/subscriptions/plans` | `routes/subscriptions.ts:8` | Profile → Plans list |
 
 ### Key, read scope
@@ -128,15 +128,30 @@ old `https://berahost-gbyspbc3.manus.space` — separate databases.
 | `POST /api/github/token` `{token}` → `GithubStatus` | `routes/github.ts:32` | GitHub → Connect with a personal access token. Server verifies it against GitHub and stores it encrypted; the token is never returned or stored in the app (field cleared on success). Rate-limited 10/hour per user. |
 | `POST /api/github/disconnect` → `{message}` | `routes/github.ts:79` | GitHub → Disconnect (confirm dialog). Detaches webhooks, revokes the stored token where possible. |
 | `POST /api/redeem-codes/redeem` `{code}` → `{message, plan, expiresAt}` | `routes/referrals.ts:19` | More → Redeem a code. Validates AND applies in one transactional, per-user-idempotent call: 409 `Code invalid or expired` / `Redemption limit reached` / `Already redeemed` / `Would downgrade active plan`. Rate-limited 10 attempts/10 min per user. |
-| `GET /api/referrals/my` + `POST /api/referrals/apply` | `routes/referrals.ts:11,13` | Referrals screen — now genuinely API-key accessible (the routes previously used session-only `requireAuth` despite the spec claiming key access; the 401-honest copy is removed). Reward claiming (`POST /referrals/rewards/:id/claim`) is still session-only and not wired. |
+| `GET /api/referrals/my` + `POST /api/referrals/apply` | `routes/referrals.ts:11,13` | Referrals screen — now genuinely API-key accessible (the routes previously used session-only `requireAuth` despite the spec claiming key access; the 401-honest copy is removed). Reward claiming is wired since v1.1.2 (see below). |
 
-## NOT available in v1.1.1 (honest gaps — never faked)
+## Wired in v1.1.2 (needs the platform redeploy that carries these — older servers answer 401/404)
 
-- **Referral reward claiming**: `POST /referrals/rewards/:id/claim` is session-only (`routes/referrals.ts:12`); not wired — the Referrals screen says to use the website. (`GET /referrals/my` and `POST /referrals/apply` are wired since platform 0e4fa80; see above.)
+| Endpoint | Source | Used for |
+|---|---|---|
+| `POST /api/auth/login-key` `{email, password}` → 200 `{user, apiKey: {id, key, name, scopes, createdAt}, message}` — raw key returned ONCE | `routes/auth.ts` (new) | Login screen. Same credential check as web `/auth/login` (same 400/401 messages, same banned check), but mints a customer API key ("BeraHost app", read + write) instead of a session cookie, which a native app cannot rely on. Each login mints a fresh key; older ones stay valid until revoked on the dashboard. |
+| `POST /api/auth/register` `{email, password, displayName?}` → 201 `{user, message}` | `routes/auth.ts` | Create-account screen (displayName is new; the web form does not send it). Then straight into `/auth/login-key` so the new account is signed in. Password ≥ 6, server errors verbatim ("Email already registered"). |
+| `POST /api/auth/otp/forgot-password` `{email}` → `{message}` | `routes/auth.ts` | Forgot-password screen, step 1. Sends the reset OTP to the WhatsApp number saved on the account; deliberately vague when no account/phone exists. 503 when the platform WhatsApp sender is not connected. |
+| `POST /api/auth/otp/reset-password` `{email, otp, newPassword}` → `{message}` | `routes/auth.ts` | Forgot-password screen, step 2. New password ≥ 6. There is NO email-based reset on BeraHost. |
+| `GET /api/auth/me` → `User` | `routes/auth.ts` | Profile → who is signed in (stored at login; also used best-effort after a manual API-key sign-in). Now session OR API key with read scope (was session-only). |
+| `PUT /api/auth/profile` `{displayName?, avatarUrl?, phone?}` → `{user, message}` | `routes/auth.ts` | Settings → display name + phone. Now session OR API key with write scope (was session-only). Avatar upload stays website-only (no image picker in the app). |
+| `POST /api/auth/change-password` `{currentPassword, newPassword}` → `{message}` | `routes/auth.ts` | Settings → change password. Now session OR API key with write scope (was session-only). |
+| `POST /api/referrals/rewards/:id/claim` → `{plan, expiresAt}` | `routes/referrals.ts` | Referrals → Claim reward. Now session OR API key with write scope (was session-only). Claims only the caller's own rewards; 409 "Reward unavailable" / "Would downgrade active plan" verbatim. |
+| `GET /api/leaderboard/my-score` → `{totalDeployments, runningBots, totalRestarts, healthScore}` | `routes/leaderboard.ts` | Leaderboard → Your score. The route previously had NO auth middleware, so it always answered 401; it now accepts a session or an API key with read scope. |
+| `GET /api/agent-bera/builds` (poll every 5s while in flight) + `POST /agent-bera/builds` / `/edit` / `/env` / `/redeploy` / `/retry` | `routes/agentBera.ts` | Agent Bera tab is now a CHAT, like Bera AI: plain-language prompt → confirmation card in chat (the server has no plan-approval step, so confirmation happens before the call) → status narration per poll → live URL / error verbatim with fix path. Follow-ups on a live app are sent as edits. No log-streaming endpoint exists — polling is the mechanism. Build detail now also shows endpoint test results (`testResults.results`, passed/total + failing checks) and the live-check result (`liveCheck.ok/status/checks`). |
+
+Session handling: the app stores the minted API key in SecureStore (never the password). Any 401 from an authenticated call fires the client's `onUnauthorized` hook → sign out → gate returns to the login screen. Auth screens use a transient client with no handler, so a wrong password never signs anyone out. Chat history is stored only on the phone, per host, newest 60 messages.
+
+## NOT available in v1.1.2 (honest gaps — never faked)
+
 - **GitHub OAuth web flow / webhooks**: OAuth sign-in (`/github` on the website) and `GET/POST/DELETE /github/webhooks` are session-only (`routes/github.ts:104,124,163`). The app connects with a personal access token instead (see above) and does not manage webhooks.
-- **Profile / password / photo changes**: session-only auth/settings endpoints; no API-key equivalent. More → Settings states this and links to the website.
+- **Profile photo changes**: `POST /auth/upload-avatar` is session-only and the app has no image picker. More → Settings says so and links to the website. (Name/phone and password changes work in the app since v1.1.2 — see above.)
 - **Admin pages**: all `/admin/*` routes are admin + session-only.
-- **Leaderboard my-score**: `GET /leaderboard/my-score` has no auth middleware and returns 401 without a session user (`routes/leaderboard.ts:46`); not wired.
 - **Push alerts**: no push provider is wired in v1.1.0.
 - **Restart endpoint**: none exists for bots or web. Restart in the app is
   stop-then-start via the two real endpoints, and the UI says so
@@ -156,9 +171,9 @@ old `https://berahost-gbyspbc3.manus.space` — separate databases.
   `routes/subscriptions.ts:17`). Renewal via that route happens on the website;
   the app's subscribe uses the real `POST /payments/subscribe` PayHero flow
   instead and never claims completion before a status check.
-- **Auth (register/login/me)**: session-only, not available to API keys
-  (`openapi.yaml` marks them `x-api-key-accessible: false`). The app uses
-  an API key only.
+- **Auth (web session login)**: the website login sets a session cookie, which
+  the app cannot use — the app logs in through `POST /auth/login-key`
+  instead (see v1.1.2 above). GitHub/Google OAuth sign-in is web-only.
 - **Coins**: BeraHost is subscription hosting, not coin-based; coin
   endpoints are session-only and are not wired.
 

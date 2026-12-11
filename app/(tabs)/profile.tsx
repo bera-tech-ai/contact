@@ -16,7 +16,7 @@ import { colors } from '../../src/lib/theme';
 import { useSession } from '../../src/state/session';
 
 export default function ProfileScreen() {
-  const { client, hostId, hostUrl, switchHost, signOut, apiKey } = useSession();
+  const { client, hostId, hostUrl, switchHost, signOut, apiKey, user } = useSession();
   const router = useRouter();
   const [sub, setSub] = useState<SubscriptionStatus | null>(null);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
@@ -53,14 +53,14 @@ export default function ProfileScreen() {
   );
 
   function confirmSignOut() {
-    Alert.alert('Sign out', 'This clears the API key from this phone. You will need to paste it again to reconnect.', [
+    Alert.alert('Sign out', 'This clears the saved login from this phone. You will need to log in again to reconnect.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign out',
         style: 'destructive',
         onPress: async () => {
           await signOut();
-          router.replace('/setup');
+          router.replace('/login');
         },
       },
     ]);
@@ -80,6 +80,27 @@ export default function ProfileScreen() {
               <Text style={shared.errorText}>{error}</Text>
             </View>
           ) : null}
+
+          <Text style={shared.sectionTitle}>Account</Text>
+          <View style={shared.card}>
+            {user ? (
+              <>
+                {user.displayName ? (
+                  <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{user.displayName}</Text>
+                ) : null}
+                <Text style={[shared.mutedText, { marginTop: 4 }]}>{user.email}</Text>
+                <Text style={[shared.mutedText, { marginTop: 4 }]}>
+                  Signed in with email and password — the app uses its own API key, stored only on
+                  this phone.
+                </Text>
+              </>
+            ) : (
+              <Text style={shared.mutedText}>
+                Signed in with a manually pasted API key — no account is attached. Log in with
+                email and password to attach your account.
+              </Text>
+            )}
+          </View>
 
           <Text style={shared.sectionTitle}>Host</Text>
           {(Object.keys(HOSTS) as HostId[]).map((id) => (
@@ -174,10 +195,10 @@ export default function ProfileScreen() {
           </View>
 
           <Pressable onPress={confirmSignOut} style={[shared.dangerButton, { marginTop: 28 }]}>
-            <Text style={shared.dangerButtonText}>Sign out (clear API key)</Text>
+            <Text style={shared.dangerButtonText}>Sign out</Text>
           </Pressable>
           <Text style={[shared.mutedText, { marginTop: 16, textAlign: 'center' }]}>
-            BeraHost app v1.1.1 · Not phone-verified yet.
+            BeraHost app v1.1.2 · Not phone-verified yet.
           </Text>
         </>
       )}

@@ -8,11 +8,10 @@ import { colors } from '../../src/lib/theme';
 import { useSession } from '../../src/state/session';
 
 /**
- * Referrals — GET /referrals/my + POST /referrals/apply.
- * API-key accessible since platform 0e4fa80 (the routes previously used
- * session-only requireAuth even though openapi.yaml claimed key access).
- * Reward claiming (POST /referrals/rewards/:id/claim) is session-only
- * and is NOT wired — the screen says so.
+ * Referrals — GET /referrals/my + POST /referrals/apply + reward claiming.
+ * API-key accessible since platform 0e4fa80; claiming
+ * (POST /referrals/rewards/:id/claim) accepts an API key with write scope
+ * since the v1.1.2 platform widening.
  */
 export default function ReferralsScreen() {
   const { client } = useSession();
@@ -56,6 +55,22 @@ export default function ReferralsScreen() {
       setNote(
         e instanceof ApiError ? e.message : 'Could not apply the code.',
       );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function claim(rewardId: number) {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await client.claimReferralReward(rewardId);
+      setNote(
+        `Reward claimed: ${r.plan}${r.expiresAt ? ` until ${new Date(r.expiresAt).toLocaleDateString()}` : ''}.`,
+      );
+      await load();
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : 'Could not claim the reward.');
     } finally {
       setBusy(false);
     }
@@ -114,10 +129,13 @@ export default function ReferralsScreen() {
                   {r.claimedAt ? ` · Claimed ${new Date(r.claimedAt).toLocaleDateString()}` : ''}
                 </Text>
                 {r.status === 'available' ? (
-                  <Text style={[shared.mutedText, { marginTop: 6 }]}>
-                    Reward claiming is only available in a website session — the claim endpoint
-                    is session-only and is not wired in this app.
-                  </Text>
+                  <Pressable
+                    onPress={() => claim(r.id)}
+                    disabled={busy}
+                    style={[shared.primaryButton, { marginTop: 10, paddingVertical: 12, opacity: busy ? 0.6 : 1 }]}
+                  >
+                    <Text style={shared.primaryButtonText}>{busy ? 'Claiming…' : 'Claim reward'}</Text>
+                  </Pressable>
                 ) : null}
               </View>
             ))
@@ -141,7 +159,7 @@ export default function ReferralsScreen() {
       </Pressable>
       {note ? <NoteCard text={note} /> : null}
       <Text style={[shared.mutedText, { marginTop: 16, textAlign: 'center' }]}>
-        Reward claiming (POST /referrals/rewards/:id/claim) is session-only — use the website.
+        Claiming uses POST /referrals/rewards/:id/claim with your API key.
       </Text>
     </ScrollView>
   );

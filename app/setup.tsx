@@ -114,6 +114,11 @@ export default function SetupScreen() {
           title="No key, no data"
           body="Until a valid key is connected, the app shows nothing — no demo deployments, no invented numbers."
         />
+        <Pressable onPress={() => router.push('/login')} style={{ marginTop: 20 }}>
+          <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'center' }}>
+            Back to log in with email and password
+          </Text>
+        </Pressable>
       </View>
     </ScrollView>
   );
