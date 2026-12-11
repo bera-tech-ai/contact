@@ -1262,6 +1262,26 @@ export class BeraHostClient {
     return this.post(`/agent-bera/builds/${id}/retry`, undefined, parseAgentBuild);
   }
 
+  /**
+   * POST /agent-bera/builds/:id/confirm (agentBera.ts) — starts the
+   * pipeline for a build waiting at "awaiting_confirm". 400 when the
+   * build is in any other status; 404 when the host has not been
+   * redeployed with the confirm-first platform yet.
+   */
+  confirmAgentBuild(id: number): Promise<AgentBuild> {
+    return this.post(`/agent-bera/builds/${id}/confirm`, undefined, parseAgentBuild);
+  }
+
+  /**
+   * POST /agent-bera/builds/:id/cancel (agentBera.ts) — cancels a
+   * build awaiting confirmation at once, or asks a running build to
+   * stop (reports "cancelling" until it finalises). 400 for a live
+   * or already-finished build; 404 when the host predates the route.
+   */
+  cancelAgentBuild(id: number): Promise<AgentBuild> {
+    return this.post(`/agent-bera/builds/${id}/cancel`, undefined, parseAgentBuild);
+  }
+
   // ---- API keys (read/write scope) ----
   listApiKeys(): Promise<ApiKey[]> {
     return this.get('/api-keys', (raw) =>

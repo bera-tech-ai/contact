@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Field } from '../../src/components/kit';
+import { GithubConnectCard } from '../../src/components/GithubConnectCard';
 import { AgentActivity, AgentTimeline } from '../../src/components/AgentTimeline';
 import { shared } from '../../src/components/styles';
 import { StatusBadge } from '../../src/components/StatusBadge';
@@ -21,6 +22,7 @@ import {
   parseEnvText,
   relativeTime,
   type AgentBuild,
+  type GithubStatus,
 } from '../../src/lib/api';
 import {
   AGENT_GREETING,
@@ -61,8 +63,12 @@ const IN_FLIGHT = AGENT_BUILD_IN_FLIGHT as readonly string[];
  * language (English, Kiswahili or Sheng — the prompt goes to the server
  * exactly as written). Before anything is built, the chat shows a
  * confirmation card and only "Build it" calls POST /agent-bera/builds;
- * the server itself has no plan-approval step, so the confirmation
- * happens here, before the call. While a build runs, this tab
+ * the server itself plans first and stops at "awaiting_confirm", so a
+ * build created on the server is confirmed from this tab with
+ * POST /agent-bera/builds/:id/confirm — either the "I confirm" button
+ * on its card or the words "I confirm" / "Build it" in chat
+ * (detectIntent routes those to the confirm endpoint, never to a new
+ * build). While a build runs, this tab
  * subscribes to the server's SSE stream for that build (agentStream.ts)
  * and merges events live; the 5s REST poll is only the fallback when
  * the stream is unavailable on the host. Each status change (planning →
@@ -96,6 +102,15 @@ export default function AgentBeraScreen() {
   const [pending, setPending] = useState<PendingBuild | null>(null);
   const [pendingMsgId, setPendingMsgId] = useState<string | null>(null);
   const [showOptions, setShowOptions] = useState(false);
+  // GitHub connection, inline on this tab (same calls as More → GitHub).
+  // State lives here so the card renders in two places — under the
+  // header and inside the pending-build card — without going stale.
+  const [githubStatus, setGithubStatus] = useState<GithubStatus | null>(null);
+  const [githubLoading, setGithubLoading] = useState(true);
+  const [githubError, setGithubError] = useState<string | null>(null);
+  const [githubToken, setGithubToken] = useState('');
+  const [githubBusy, setGithubBusy] = useState<string | null>(null);
+  const [githubNote, setGithubNote] = useState<string | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const inputRef = useRef<TextInput>(null);
   const streamsRef = useRef(new Map<number, AgentStreamClient>());
@@ -153,11 +168,93 @@ export default function AgentBeraScreen() {
     }
   }, [client, apiKey]);
 
+  // ---- GitHub connect/disconnect, inline (same endpoints as More → GitHub) ----
+  const loadGithub = useCallback(async () => {
+    if (!apiKey) return;
+    setGithubError(null);
+    try {
+      setGithubStatus(await client.githubStatus());
+    } catch (e) {
+      setGithubError(e instanceof ApiError ? e.message : 'Could not load GitHub status.');
+    } finally {
+      setGithubLoading(false);
+    }
+  }, [client, apiKey]);
+
   useFocusEffect(
     useCallback(() => {
       loadBuilds();
-    }, [loadBuilds]),
+      void loadGithub();
+    }, [loadBuilds, loadGithub]),
   );
+
+  async function connectGithub() {
+    const value = githubToken.trim();
+    if (value.length < 20 || /\s/.test(value)) {
+      setGithubError('That does not look like a GitHub token. Paste the whole token with no spaces.');
+      return;
+    }
+    setGithubBusy('Connecting…');
+    setGithubError(null);
+    setGithubNote(null);
+    try {
+      // Sent once over HTTPS; the server verifies it against GitHub and
+      // stores it encrypted. Never stored in this app — cleared on success.
+      const s = await client.connectGithubWithToken(value);
+      setGithubToken('');
+      setGithubStatus(s);
+      setGithubNote(`Connected as ${s.login ?? 'GitHub user'}.`);
+    } catch (e) {
+      setGithubError(e instanceof ApiError ? e.message : 'Could not connect GitHub.');
+    } finally {
+      setGithubBusy(null);
+    }
+  }
+
+  function confirmDisconnectGithub() {
+    Alert.alert(
+      'Disconnect GitHub',
+      'This removes the GitHub link from your BeraHost account and revokes the stored token where possible. Deployments already made keep working, but new GitHub deploys will need a fresh connection.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect',
+          style: 'destructive',
+          onPress: async () => {
+            setGithubBusy('Disconnecting…');
+            setGithubError(null);
+            setGithubNote(null);
+            try {
+              const r = await client.disconnectGithub();
+              setGithubNote(r.message);
+              await loadGithub();
+            } catch (e) {
+              setGithubError(e instanceof ApiError ? e.message : 'Could not disconnect GitHub.');
+            } finally {
+              setGithubBusy(null);
+            }
+          },
+        },
+      ],
+    );
+  }
+
+  function githubCard() {
+    return (
+      <GithubConnectCard
+        status={githubStatus}
+        loading={githubLoading}
+        error={githubError}
+        token={githubToken}
+        onTokenChange={setGithubToken}
+        busy={githubBusy}
+        note={githubNote}
+        onConnect={connectGithub}
+        onDisconnect={confirmDisconnectGithub}
+        onRetry={() => void loadGithub()}
+      />
+    );
+  }
 
   // ---- Real-time stream per in-flight build; REST poll is the fallback ----
   // Each in-flight build gets one SSE stream (agentStream.ts). Events
@@ -268,7 +365,7 @@ export default function AgentBeraScreen() {
       return ' Fix: an active subscription is needed — subscribe from More → Payments, then try again.';
     }
     if (e.status === 409 && e.message.includes('GitHub')) {
-      return ' Fix: connect GitHub from More → GitHub, then try again.';
+      return ' Fix: connect GitHub in the GitHub card on this screen, then try again.';
     }
     return '';
   }
@@ -337,6 +434,88 @@ export default function AgentBeraScreen() {
     }
   }
 
+  /**
+   * Confirm a server-side awaiting_confirm build. A 404 means the
+   * host has not been redeployed with the confirm-first platform yet
+   * — say so plainly instead of silently creating a new build.
+   * A 400 means the build already left awaiting_confirm (the list
+   * refresh below will show its real status).
+   */
+  async function sendConfirm(build: AgentBuild) {
+    setBusy(true);
+    try {
+      const confirmed = await client.confirmAgentBuild(build.id);
+      prevStatusRef.current[confirmed.id] = confirmed.status;
+      setBuilds((prev) => prev.map((b) => (b.id === confirmed.id ? confirmed : b)));
+      append(
+        newMessage('agent', `Confirmed — building ${confirmed.name} now. ${statusNarration(confirmed.status)}`, {
+          buildId: confirmed.id,
+          kind: 'build',
+        }),
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) {
+        append(
+          newMessage(
+            'agent',
+            `Confirm failed — the server doesn't have the confirm endpoint yet. The platform needs a redeploy before confirming works; your build is still waiting at "awaiting_confirm".`,
+            { buildId: build.id, kind: 'build' },
+          ),
+        );
+      } else {
+        append(
+          newMessage(
+            'agent',
+            e instanceof ApiError
+              ? `Confirm failed: ${e.message} The build is still ${build.status}.`
+              : 'Confirm failed — the build is still waiting.',
+            { buildId: build.id, kind: 'build' },
+          ),
+        );
+      }
+      void loadBuilds();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Cancel a waiting (or running) build — same honest 404 handling. */
+  async function sendCancel(build: AgentBuild) {
+    setBusy(true);
+    try {
+      const cancelled = await client.cancelAgentBuild(build.id);
+      prevStatusRef.current[cancelled.id] = cancelled.status;
+      setBuilds((prev) => prev.map((b) => (b.id === cancelled.id ? cancelled : b)));
+      append(
+        newMessage('agent', `${cancelled.name} is ${cancelled.status}.`, {
+          buildId: cancelled.id,
+          kind: 'build',
+        }),
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) {
+        append(
+          newMessage(
+            'agent',
+            `Cancel failed — the server doesn't have the cancel endpoint yet. The platform needs a redeploy; your build is still ${build.status}.`,
+            { buildId: build.id, kind: 'build' },
+          ),
+        );
+      } else {
+        append(
+          newMessage(
+            'agent',
+            e instanceof ApiError ? `Cancel failed: ${e.message}` : 'Cancel failed.',
+            { buildId: build.id, kind: 'build' },
+          ),
+        );
+      }
+      void loadBuilds();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
@@ -346,6 +525,21 @@ export default function AgentBeraScreen() {
     const inFlight = !!latest && IN_FLIGHT.includes(latest.status);
     const intent = detectIntent(trimmed, { latestBuild: latest, latestInFlight: inFlight });
 
+    if (intent === 'confirm') {
+      const b = latest!;
+      // A local (not yet created) build waiting on the app-side card
+      // is confirmed by starting it — the server has nothing to confirm.
+      if (pending) {
+        await startBuild(pending);
+        return;
+      }
+      await sendConfirm(b);
+      return;
+    }
+    if (intent === 'cancel') {
+      await sendCancel(latest!);
+      return;
+    }
     if (intent === 'help') {
       append(newMessage('agent', AGENT_HELP_TEXT, { kind: 'info' }));
       return;
@@ -458,7 +652,22 @@ export default function AgentBeraScreen() {
         {inFlight ? (
           <Text style={[shared.mutedText, { marginTop: 6 }]}>Building — this chat updates every 5 seconds.</Text>
         ) : null}
+        {b.status === 'awaiting_confirm' ? (
+          <Text style={[shared.mutedText, { marginTop: 6 }]}>
+            Waiting for your confirmation — nothing is built until you confirm.
+          </Text>
+        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          {b.status === 'awaiting_confirm' ? (
+            <>
+              <Pressable onPress={() => sendConfirm(b)} disabled={busy} style={[shared.primaryButton, { flex: 1, opacity: busy ? 0.6 : 1 }]}>
+                <Text style={shared.primaryButtonText}>{busy ? 'Confirming…' : 'I confirm'}</Text>
+              </Pressable>
+              <Pressable onPress={() => sendCancel(b)} disabled={busy} style={shared.outlineButton}>
+                <Text style={shared.outlineButtonText}>Cancel</Text>
+              </Pressable>
+            </>
+          ) : null}
           {b.publicUrl ? (
             <Pressable onPress={() => Linking.openURL(b.publicUrl!)} style={shared.outlineButton}>
               <Text style={shared.outlineButtonText}>Open live site</Text>
@@ -553,6 +762,14 @@ export default function AgentBeraScreen() {
           Needs an active subscription and a connected GitHub account — the server answers 402 /
           409 otherwise, and I will show you exactly what it says.
         </Text>
+        {githubStatus && !githubStatus.connected ? (
+          <>
+            <Text style={[shared.errorText, { marginTop: 8 }]}>
+              GitHub is not connected yet — publishing will fail until you connect it below.
+            </Text>
+            {githubCard()}
+          </>
+        ) : null}
       </View>
     );
   }
@@ -675,6 +892,7 @@ export default function AgentBeraScreen() {
           Talk to Agent Bera like Bera AI — describe a website and it builds, tests and deploys
           it, reporting each step honestly.
         </Text>
+        {githubCard()}
         {builds.some((b) => IN_FLIGHT.includes(b.status)) ? (
           <Text style={{ color: colors.faint, fontSize: 12, marginTop: 6 }}>
             {builds.some((b) => IN_FLIGHT.includes(b.status) && streamByBuild[b.id] === 'live')

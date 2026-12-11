@@ -82,6 +82,26 @@ describe('detectIntent', () => {
   it('defaults to a new build with no context', () => {
     expect(detectIntent('a chama tracker app', {})).toBe('new-build');
   });
+  it('routes "I confirm" to confirm — never a new build — while awaiting confirmation', () => {
+    const latest = fakeBuild({ status: 'awaiting_confirm' });
+    expect(detectIntent('I confirm', { latestBuild: latest })).toBe('confirm');
+    expect(detectIntent('build it', { latestBuild: latest })).toBe('confirm');
+    expect(detectIntent('yes build it', { latestBuild: latest })).toBe('confirm');
+    expect(detectIntent('go ahead', { latestBuild: latest })).toBe('confirm');
+    expect(detectIntent('yes', { latestBuild: latest })).toBe('confirm');
+  });
+  it('does not treat confirm words as confirm in any other status', () => {
+    const live = fakeBuild({ status: 'live' });
+    expect(detectIntent('I confirm', { latestBuild: live })).not.toBe('confirm');
+    expect(detectIntent('build it', {})).toBe('new-build');
+    expect(detectIntent('yes', {})).toBe('new-build');
+  });
+  it('routes "cancel" to cancel while awaiting confirmation', () => {
+    const latest = fakeBuild({ status: 'awaiting_confirm' });
+    expect(detectIntent('cancel', { latestBuild: latest })).toBe('cancel');
+    expect(detectIntent("don't build it", { latestBuild: latest })).toBe('cancel');
+    expect(detectIntent('cancel', { latestBuild: fakeBuild({ status: 'live' }) })).not.toBe('cancel');
+  });
 });
 
 describe('chat history helpers', () => {

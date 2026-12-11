@@ -2,14 +2,19 @@
  * Agent Bera chat — pure logic for the conversational tab.
  *
  * What the platform actually does (agentBera.ts): POST /agent-bera/builds
- * starts a build immediately (202, status "planning") — there is NO
- * plan-approval step on the server, and NO natural-language endpoint.
- * The chat is the app-side conversation around those same endpoints:
+ * plans a build only and stops at status "awaiting_confirm" (unless
+ * confirm: true) — the user reads the plan and confirms with
+ * POST /agent-bera/builds/:id/confirm before anything is generated,
+ * tested, published or deployed. The chat is the app-side conversation
+ * around those same endpoints:
  *
  * - the user talks in plain language (English, Swahili, Sheng — the
  *   prompt is sent to the server as written, in any language);
  * - before anything is sent, the chat shows a confirmation card
  *   (prompt + options) and only "Build it" calls createAgentBuild;
+ * - a server-side awaiting_confirm build is confirmed from chat by
+ *   typing (or tapping) "I confirm" / "Build it" — detectIntent
+ *   routes that to the confirm endpoint, never to a new build;
  * - while a build runs, the tab polls GET /agent-bera/builds every 5s
  *   and narrates each status change in chat, exactly like Bera AI
  *   reports progress — never claiming success before the server does;
@@ -91,6 +96,8 @@ export function parseChatMessages(raw: unknown): ChatMessage[] {
 /** Plain-language narration for each server build status. */
 export function statusNarration(status: string): string {
   switch (status) {
+    case 'awaiting_confirm':
+      return 'Waiting for your confirmation — tap "I confirm" to start building.';
     case 'planning':
       return 'Planning your app — working out the pages and features.';
     case 'generating':
@@ -112,7 +119,15 @@ export function statusNarration(status: string): string {
   }
 }
 
-export type ChatIntent = 'help' | 'status' | 'edit' | 'new-build';
+export type ChatIntent = 'help' | 'status' | 'edit' | 'new-build' | 'confirm' | 'cancel';
+
+/**
+ * Phrases that confirm a waiting build. Only ever matched when the
+ * latest build is actually awaiting confirmation — anywhere else the
+ * same words fall through to the normal routing below.
+ */
+export const CONFIRM_PHRASES = /^(i confirm|confirm|yes,?\s*(build it|please|go ahead)|build it|go ahead|proceed|yes please|yes|yeah|sure|ok,?\s*build it)\.?$/;
+export const CANCEL_PHRASES = /^(cancel( (this|the) build)?|don't build (it|this)|do not build (it|this)|stop( (this|the) build)?|no,?\s*(don't|do not) build it)\.?$/;
 
 export interface IntentContext {
   /** Latest build the user is talking about, if any. */
@@ -125,11 +140,26 @@ export interface IntentContext {
  * Work out what a chat message means, deterministically:
  * greetings/help → help; asking how a build is going → status;
  * a follow-up while the latest app is live → edit that app;
- * anything else → a new build (confirmed in chat before sending).
- * This is intent routing, not AI — the server gets the raw prompt.
+ * "I confirm" / "build it" while the latest build is awaiting
+ * confirmation → confirm that build (never a new build — this was
+ * the 2026-12-11 bug: the words were routed as a new build prompt
+ * and a second "Building I confirm" card appeared);
+ * "cancel" while it is awaiting confirmation (or still running) →
+ * cancel that build; anything else → a new build (confirmed in chat
+ * before sending). This is intent routing, not AI — the server gets
+ * the raw prompt.
  */
 export function detectIntent(text: string, ctx: IntentContext): ChatIntent {
   const t = text.trim().toLowerCase();
+  const latest = ctx.latestBuild;
+  const awaiting = !!latest && latest.status === 'awaiting_confirm';
+  const cancellable = !!latest && (latest.status === 'awaiting_confirm' || !!ctx.latestInFlight);
+  if (awaiting && CONFIRM_PHRASES.test(t)) {
+    return 'confirm';
+  }
+  if (cancellable && CANCEL_PHRASES.test(t)) {
+    return 'cancel';
+  }
   if (/^(hi|hello|hey|habari|mambo|niaje|help|saidia|msaada)\b/.test(t) || t.includes('what can you')) {
     return 'help';
   }

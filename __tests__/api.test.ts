@@ -20,6 +20,7 @@ import {
   envVarsFromFieldValues,
   parseMetrics,
   parsePairingCode,
+  parseGithubStatus,
   parsePlatformStatus,
   parseRedeemResult,
   parseSubscriptionStatus,
@@ -579,6 +580,29 @@ describe('v1.1.0 parsers', () => {
     await client.createAgentBuild({ prompt: 'A bakery site', useBuiltinDb: true });
     expect(body).toEqual({ prompt: 'A bakery site', useBuiltinDb: true });
   });
+
+  it('client confirms/cancels an awaiting_confirm build at the right endpoints', async () => {
+    const urls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return new Response(
+        JSON.stringify({ id: 7, prompt: 'A restaurant site', name: 'Restaurant', status: 'planning', envVarKeys: [], createdAt: '2026-12-11T00:00:00.000Z' }),
+        { status: 202 },
+      );
+    });
+    const client = new BeraHostClient({
+      hostUrl: 'https://berahost-fbeiqtj7.manus.space',
+      apiKey: 'k',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    const confirmed = await client.confirmAgentBuild(7);
+    expect(confirmed.status).toBe('planning');
+    await client.cancelAgentBuild(7);
+    expect(urls).toEqual([
+      'https://berahost-fbeiqtj7.manus.space/api/agent-bera/builds/7/confirm',
+      'https://berahost-fbeiqtj7.manus.space/api/agent-bera/builds/7/cancel',
+    ]);
+  });
 });
 
 describe('v1.1.1 parsers + client (pairing code, GitHub token, redeem)', () => {
@@ -588,6 +612,41 @@ describe('v1.1.1 parsers + client (pairing code, GitHub token, redeem)', () => {
     ).toEqual({ code: 'ABCD-EFGH', phone: '254712345678', detectedAt: '2026-12-11T09:00:00.000Z' });
     expect(parsePairingCode({ code: null })).toEqual({ code: null, phone: null, detectedAt: null });
     expect(parsePairingCode(null)).toBeNull();
+  });
+
+  it('parses a GitHub status, including not connected', () => {
+    expect(
+      parseGithubStatus({ connected: true, method: 'token', login: 'bera-tech-ai', avatarUrl: null, userId: '123' }),
+    ).toEqual({ connected: true, method: 'token', login: 'bera-tech-ai', avatarUrl: null, userId: '123' });
+    expect(parseGithubStatus({ connected: false })).toEqual({
+      connected: false,
+      method: null,
+      login: null,
+      avatarUrl: null,
+      userId: null,
+    });
+    expect(parseGithubStatus(null)).toBeNull();
+  });
+
+  it('client checks GitHub status at GET /github/status', async () => {
+    const urls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ connected: false, method: null, login: null, avatarUrl: null, userId: null }), { status: 200 });
+    });
+    const client = new BeraHostClient({
+      hostUrl: 'https://berahost-fbeiqtj7.manus.space',
+      apiKey: 'test-key',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await expect(client.githubStatus()).resolves.toEqual({
+      connected: false,
+      method: null,
+      login: null,
+      avatarUrl: null,
+      userId: null,
+    });
+    expect(urls).toEqual(['https://berahost-fbeiqtj7.manus.space/api/github/status']);
   });
 
   it('parses a redeem result', () => {

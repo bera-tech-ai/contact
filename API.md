@@ -89,7 +89,9 @@ old `https://berahost-gbyspbc3.manus.space` — separate databases.
 | Endpoint | Source | Used for |
 |---|---|---|
 | `GET /api/agent-bera/builds` | `routes/agentBera.ts:71` | Agent Bera tab → list (status, live URL, env var KEYS only). There is NO `GET /agent-bera/builds/:id` — detail reads the list and finds the build. |
-| `POST /api/agent-bera/builds` `{prompt, envVars?, useBuiltinDb?, apiUrl?}` → 202, status `planning` | `routes/agentBera.ts:93` | Agent Bera → create. Note the field is `useBuiltinDb`, not `builtinDb`. 402 without an active subscription, 409 `GITHUB_NOT_CONNECTED` without GitHub. |
+| `POST /api/agent-bera/builds` `{prompt, envVars?, useBuiltinDb?, apiUrl?}` → 202, status `awaiting_confirm` (or `planning` with `confirm: true`) | `routes/agentBera.ts:93` | Agent Bera → create. Note the field is `useBuiltinDb`, not `builtinDb`. 402 without an active subscription, 409 `GITHUB_NOT_CONNECTED` without GitHub. |
+| `POST /api/agent-bera/builds/:id/confirm` → 202, status `planning` | `routes/agentBera.ts` | Agent Bera chat → "I confirm" (button or typed) on an `awaiting_confirm` build. 400 in any other status, 404 when the host predates the confirm-first platform. |
+| `POST /api/agent-bera/builds/:id/cancel` → 202, status `cancelled`/`cancelling` | `routes/agentBera.ts` | Agent Bera chat → "Cancel" on an `awaiting_confirm` (or running) build. 400 for live/finished builds, 404 when the host predates the route. |
 | `POST /api/agent-bera/builds/:id/redeploy` | `routes/agentBera.ts:206` | Build detail → Redeploy (re-clones the existing deployment; no new repo/deployment). |
 | `POST /api/agent-bera/builds/:id/retry` (failed + unpublished builds only) | `routes/agentBera.ts:230` | Build detail → Retry. |
 | `POST /api/agent-bera/builds/:id/edit` `{instruction}` → 202, new build row with `parentId` | `routes/agentBera.ts:141` | Build detail → Edit (live apps only). |
@@ -113,7 +115,7 @@ old `https://berahost-gbyspbc3.manus.space` — separate databases.
 | `GET /api/payments/history` → `{id, payheroTxnId, phone, amountKes, package, status, createdAt}[]` (limit 50) | `routes/payments.ts:128` | More → Payments list. |
 | `POST /api/payments/subscribe` `{plan, phone}` → `{message, transactionId, plan, amountKes}` — payments scope, PayHero M-Pesa prompt | `routes/payments.ts:63` | Payments → Subscribe. Initiated ≠ completed: the screen offers `GET /payments/status/{id}` to check. |
 | `GET /api/payments/status/{id}` → `{id, status, package, amountKes}` | `routes/payments.ts:122` | Payments → Check payment status. |
-| `GET /api/github/status` → `{connected, method, login, avatarUrl, userId}` | `routes/github.ts:13` | More → GitHub status. |
+| `GET /api/github/status` → `{connected, method, login, avatarUrl, userId}` | `routes/github.ts:13` | More → GitHub status. Also inline on the Agent Bera tab (GitHub card under the header; connect/disconnect there, same endpoints; a second copy appears inside the pending-build card when not connected). |
 | `GET /api/github/repos` → `GithubRepository[]` (409 if not connected) | `routes/github.ts:61` | GitHub → Repositories. |
 | `GET /api/github/repos/branches?fullName=owner/repo` → `{branches: string[]}` | `routes/github.ts:69` | GitHub → Show branches per repo. |
 | `GET /api/leaderboard` → `{userId, displayName, totalBots, restartCount, healthScore}[]` (public, top 50) | `routes/leaderboard.ts:7` | More → Leaderboard. |
