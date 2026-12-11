@@ -117,26 +117,66 @@ export default function BotDetailScreen() {
         </Text>
       </View>
 
-      {bot.settingToggles.length > 0 ? (
+      {bot.envFields.length > 0 ? (
         <>
-          <Text style={shared.sectionTitle}>Bot features</Text>
+          <Text style={shared.sectionTitle}>Bera AI settings</Text>
           <View style={shared.card}>
             <Text style={shared.mutedText}>
-              On/off settings, set on the Deploy screen — flip the switch or type
-              true/false. Saved as env vars; the bot&apos;s WhatsApp commands can
-              change them later, live.
+              Set on the Deploy screen — one field per setting. These are starting
+              values only; the bot&apos;s own settings win after the first run, and
+              its WhatsApp commands flip them live.
             </Text>
-            {bot.settingToggles.map((t) => (
-              <ToggleField
-                key={t.env}
-                label={t.label}
-                desc={t.desc}
-                envLine={`${t.env} · default ${t.default ? 'on' : 'off'}`}
-                value={t.default}
-                onChange={() => {}}
-                editable={false}
-              />
-            ))}
+            {bot.envFields.filter((f) => f.type === 'text').length > 0 ? (
+              <>
+                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 12 }}>
+                  Your details
+                </Text>
+                {bot.envFields
+                  .filter((f) => f.type === 'text')
+                  .map((f) => (
+                    <Text key={f.env} style={[shared.mutedText, { marginTop: 4 }]}>
+                      {f.label}
+                      {f.required ? ' *' : ''}
+                      {typeof f.default === 'string' && f.default ? ` — default ${f.default}` : ''}
+                      {` — ${f.desc}`}
+                    </Text>
+                  ))}
+              </>
+            ) : null}
+            {bot.envFields.filter((f) => f.type === 'boolean').length > 0 ? (
+              <>
+                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 12 }}>
+                  Bot features
+                </Text>
+                {bot.envFields
+                  .filter((f) => f.type === 'boolean')
+                  .map((f) => (
+                    <ToggleField
+                      key={f.env}
+                      label={f.label}
+                      desc={f.desc}
+                      envLine={`${f.env} · default ${f.default === true ? 'on' : 'off'}`}
+                      value={f.default === true}
+                      onChange={() => {}}
+                      editable={false}
+                    />
+                  ))}
+              </>
+            ) : null}
+            {bot.envFields.filter((f) => f.type === 'secret').length > 0 ? (
+              <>
+                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 12 }}>
+                  AI keys
+                </Text>
+                {bot.envFields
+                  .filter((f) => f.type === 'secret')
+                  .map((f) => (
+                    <Text key={f.env} style={[shared.mutedText, { marginTop: 4 }]}>
+                      {f.label} — {f.desc}
+                    </Text>
+                  ))}
+              </>
+            ) : null}
           </View>
         </>
       ) : null}

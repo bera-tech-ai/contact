@@ -18,11 +18,12 @@ import { shared } from '../../../src/components/styles';
 import { ToggleField } from '../../../src/components/ToggleField';
 import {
   ApiError,
+  booleanFieldValueFromEnv,
   deploymentName,
+  envVarsFromFieldValues,
   formatUptime,
   parseEnvText,
-  toggleEnvVars,
-  toggleValueFromEnv,
+  textFieldValueFromEnv,
   type AnyDeployment,
   type BotLog,
   type DeploymentMetrics,
@@ -66,8 +67,11 @@ export default function DeploymentDetailScreen() {
 
   // Bot console state
   const [envValues, setEnvValues] = useState<Record<string, string>>({});
-  // Bera AI feature toggles, initialised from the deployment env on load.
-  const [featureValues, setFeatureValues] = useState<Record<string, boolean> | null>(null);
+  // Bera AI env fields, initialised from the deployment env on load
+  // (or the field defaults — the API hides env values for API keys).
+  const [envFieldValues, setEnvFieldValues] = useState<Record<string, string | boolean> | null>(
+    null,
+  );
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookEvents, setWebhookEvents] = useState('crash,restart');
   const [webhookResult, setWebhookResult] = useState<string | null>(null);
@@ -99,14 +103,19 @@ export default function DeploymentDetailScreen() {
         : await client.getWebDeployment(numericId);
       setDep(d);
       if (isBot) {
-        if (d.kind === 'bot' && d.bot && d.bot.settingToggles.length > 0) {
-          setFeatureValues(
+        if (d.kind === 'bot' && d.bot && d.bot.envFields.length > 0) {
+          setEnvFieldValues(
             Object.fromEntries(
-              d.bot.settingToggles.map((t) => [t.env, toggleValueFromEnv(d.envVars, t)]),
+              d.bot.envFields.map((f) => [
+                f.env,
+                f.type === 'boolean'
+                  ? booleanFieldValueFromEnv(d.envVars, f)
+                  : textFieldValueFromEnv(d.envVars, f),
+              ]),
             ),
           );
         } else {
-          setFeatureValues(null);
+          setEnvFieldValues(null);
         }
         const [l, m, s] = await Promise.all([
           client.getBotLogs(numericId, 100),
@@ -203,17 +212,18 @@ export default function DeploymentDetailScreen() {
     setNote('Env vars updated. Only the keys you typed were changed; the rest are untouched.');
   }
 
-  // Bera AI feature toggles — PUT /deployments/{id}/env merges into the
+  // Bera AI env fields — PUT /deployments/{id}/env merges into the
   // stored env but does NOT restart the bot, so these take effect on the
   // next restart. The bot's WhatsApp commands flip the same settings
-  // live without a restart, once that bot update lands.
-  async function saveFeatures() {
-    if (!featureValues) return;
-    await run('Saving features…', () =>
-      client.updateBotEnv(numericId, toggleEnvVars(featureValues)),
+  // live without a restart. Deploy env is starting values only — the
+  // bot's DB wins after the first run.
+  async function saveEnvFields() {
+    if (!envFieldValues || !bot) return;
+    await run('Saving Bera AI settings…', () =>
+      client.updateBotEnv(numericId, envVarsFromFieldValues(envFieldValues, bot.envFields)),
     );
     setNote(
-      'Bot features saved. Restart the bot for them to take effect — or flip them live from WhatsApp with the bot\u2019s own commands, once that bot update lands.',
+      'Bera AI settings saved. Restart the bot for them to take effect — or flip them live from WhatsApp with the bot\u2019s own commands.',
     );
   }
 
@@ -592,38 +602,117 @@ export default function DeploymentDetailScreen() {
             </Pressable>
           </View>
 
-          {bot && bot.settingToggles.length > 0 && featureValues ? (
+          {bot && bot.envFields.length > 0 && envFieldValues ? (
             <>
-              <Text style={shared.sectionTitle}>Bot features</Text>
+              <Text style={shared.sectionTitle}>Bera AI settings</Text>
               <View style={shared.card}>
                 <Text style={shared.mutedText}>
-                  Saved as env vars (on = true, off = false — type true/false in the box
-                  or flip the switch). They take effect after the bot is restarted — the
+                  Saved as env vars (switches on = true, off = false; blank keys are
+                  left unset). They take effect after the bot is restarted — the
                   bot&apos;s WhatsApp commands flip the same settings live without a
-                  restart, once that bot update lands.
+                  restart.
                   {dep.kind === 'bot' && dep.envVars === undefined
-                    ? ' Current values are not shown (the API hides env values for this login), so these start from the bot defaults.'
+                    ? ' Current values are not shown (the API hides env values for this login), so these start from the field defaults.'
                     : ''}
                 </Text>
-                {bot.settingToggles.map((t) => (
-                  <ToggleField
-                    key={t.env}
-                    label={t.label}
-                    desc={t.desc}
-                    envLine={`${t.env} · default ${t.default ? 'on' : 'off'}`}
-                    value={featureValues[t.env] ?? t.default}
-                    onChange={(v) =>
-                      setFeatureValues((prev) => (prev ? { ...prev, [t.env]: v } : prev))
-                    }
-                  />
-                ))}
+                {bot.envFields.filter((f) => f.type === 'text').length > 0 ? (
+                  <>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 12 }}>
+                      Your details
+                    </Text>
+                    {bot.envFields
+                      .filter((f) => f.type === 'text')
+                      .map((f) => (
+                        <View key={f.env} style={{ marginTop: 10 }}>
+                          <Text style={shared.label}>
+                            {f.label}
+                            {f.required ? ' *' : ''}
+                          </Text>
+                          <TextInput
+                            style={shared.input}
+                            value={
+                              typeof envFieldValues[f.env] === 'string'
+                                ? (envFieldValues[f.env] as string)
+                                : ''
+                            }
+                            onChangeText={(v) =>
+                              setEnvFieldValues((prev) => (prev ? { ...prev, [f.env]: v } : prev))
+                            }
+                            placeholder={f.desc}
+                            placeholderTextColor={colors.faint}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            keyboardType={f.env.includes('NUMBER') ? 'phone-pad' : 'default'}
+                          />
+                        </View>
+                      ))}
+                  </>
+                ) : null}
+                {bot.envFields.filter((f) => f.type === 'boolean').length > 0 ? (
+                  <>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 12 }}>
+                      Bot features
+                    </Text>
+                    {bot.envFields
+                      .filter((f) => f.type === 'boolean')
+                      .map((f) => (
+                        <ToggleField
+                          key={f.env}
+                          label={f.label}
+                          desc={f.desc}
+                          envLine={`${f.env} · default ${f.default === true ? 'on' : 'off'}`}
+                          value={
+                            typeof envFieldValues[f.env] === 'boolean'
+                              ? (envFieldValues[f.env] as boolean)
+                              : f.default === true
+                          }
+                          onChange={(v) =>
+                            setEnvFieldValues((prev) => (prev ? { ...prev, [f.env]: v } : prev))
+                          }
+                        />
+                      ))}
+                  </>
+                ) : null}
+                {bot.envFields.filter((f) => f.type === 'secret').length > 0 ? (
+                  <>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 12 }}>
+                      AI keys
+                    </Text>
+                    <Text style={[shared.mutedText, { marginTop: 4 }]}>
+                      Blank = unchanged. Type a new value to set or replace a key.
+                    </Text>
+                    {bot.envFields
+                      .filter((f) => f.type === 'secret')
+                      .map((f) => (
+                        <View key={f.env} style={{ marginTop: 10 }}>
+                          <Text style={shared.label}>{f.label}</Text>
+                          <TextInput
+                            style={shared.input}
+                            value={
+                              typeof envFieldValues[f.env] === 'string'
+                                ? (envFieldValues[f.env] as string)
+                                : ''
+                            }
+                            onChangeText={(v) =>
+                              setEnvFieldValues((prev) => (prev ? { ...prev, [f.env]: v } : prev))
+                            }
+                            placeholder={f.desc}
+                            placeholderTextColor={colors.faint}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            secureTextEntry
+                          />
+                        </View>
+                      ))}
+                  </>
+                ) : null}
                 <Pressable
-                  onPress={saveFeatures}
+                  onPress={saveEnvFields}
                   disabled={!!busy}
                   style={[shared.outlineButton, { marginTop: 14, alignSelf: 'flex-start' }]}
                 >
                   <Text style={shared.outlineButtonText}>
-                    {busy === 'Saving features…' ? 'Saving…' : 'Save bot features'}
+                    {busy === 'Saving Bera AI settings…' ? 'Saving…' : 'Save Bera AI settings'}
                   </Text>
                 </Pressable>
               </View>
