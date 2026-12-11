@@ -151,3 +151,160 @@ export const AGENT_HELP_TEXT =
 
 export const AGENT_GREETING =
   'Karibu! I am Agent Bera. Tell me the website you want — a shop, a portfolio, a landing page, anything — and I will build, test and deploy it for you. Try one of the ideas below, or just type it in your own words.';
+
+/**
+ * Manus-style activity timeline (v1.1.3).
+ *
+ * Three stages — Build, Verification, Publish — derived only from what
+ * the server actually returned for the build. Nothing is invented:
+ * there is no "ran N commands / read N files" data on the API, so the
+ * rows quote the real evidence instead — build-log line count,
+ * endpoint-test pass counts, live-check HTTP status and check counts,
+ * repo name and live URL. A stage with no evidence yet says so
+ * ("No endpoint test results yet") instead of faking a row.
+ */
+export type TimelineStageState = 'done' | 'active' | 'pending' | 'failed';
+
+export interface TimelineStage {
+  id: 'build' | 'verify' | 'publish';
+  label: string;
+  state: TimelineStageState;
+  /** Honest detail lines, each from real server data only. */
+  details: string[];
+}
+
+const STATUS_ORDER: Record<string, number> = {
+  planning: 0,
+  generating: 1,
+  testing: 2,
+  publishing: 3,
+  deploying: 4,
+  verifying: 5,
+  live: 6,
+};
+
+/** "12s", "1m 04s", "2h 03m" — the "Worked for …" label on agent turns. */
+export function formatElapsedMs(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '0s';
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${String(m % 60).padStart(2, '0')}m`;
+}
+
+/** Non-empty lines in the server build log (0 when the server sent none). */
+export function buildLogLineCount(log: string | null): number {
+  if (!log) return 0;
+  return log.split('\n').filter((l) => l.trim().length > 0).length;
+}
+
+/**
+ * Total time a build took (live/failed: createdAt → updatedAt) or has run
+ * so far (in flight: createdAt → now). Null when the server gave no
+ * usable createdAt. Never negative.
+ */
+export function buildElapsedMs(build: AgentBuild, nowMs = Date.now()): number | null {
+  const start = Date.parse(build.createdAt);
+  if (!Number.isFinite(start)) return null;
+  if (build.status === 'live' || build.status === 'failed') {
+    const end = build.updatedAt ? Date.parse(build.updatedAt) : NaN;
+    if (Number.isFinite(end) && end >= start) return end - start;
+  }
+  return Math.max(0, nowMs - start);
+}
+
+/** Elapsed time of one agent turn against its build's server createdAt. */
+export function turnElapsedMs(build: AgentBuild, turnCreatedAt: number): number | null {
+  const start = Date.parse(build.createdAt);
+  if (!Number.isFinite(start)) return null;
+  return Math.max(0, turnCreatedAt - start);
+}
+
+export function buildTimeline(build: AgentBuild): TimelineStage[] {
+  const idx = STATUS_ORDER[build.status] ?? -1;
+  const failed = build.status === 'failed';
+  const live = build.status === 'live';
+  const tests = build.testResults;
+  const passedTests = tests ? tests.results.filter((r) => r.ok).length : 0;
+  const liveChecks = build.liveCheck?.checks ?? [];
+  const passedLive = liveChecks.filter((c) => c.ok).length;
+  const logLines = buildLogLineCount(build.buildLog);
+
+  const buildDone = live || idx >= 2 || !!tests || !!build.repoUrl || !!build.publicUrl;
+  const verifyDone = live || (tests?.ok === true && build.liveCheck?.ok === true);
+  const publishDone = live || !!build.publicUrl;
+
+  const buildState: TimelineStageState = buildDone
+    ? 'done'
+    : failed
+      ? 'failed'
+      : idx === 0 || idx === 1
+        ? 'active'
+        : 'pending';
+  const verifyState: TimelineStageState = verifyDone
+    ? 'done'
+    : idx === 2 || idx === 5
+      ? 'active'
+      : failed && (tests?.ok === false || build.liveCheck?.ok === false || (buildDone && !tests))
+        ? 'failed'
+        : 'pending';
+  const publishState: TimelineStageState = publishDone
+    ? 'done'
+    : idx === 3 || idx === 4
+      ? 'active'
+      : failed && !!build.repoUrl && !build.publicUrl
+        ? 'failed'
+        : 'pending';
+
+  const liveCheckDetail = build.liveCheck
+    ? `Live check: ${
+        build.liveCheck.ok === true
+          ? 'passed'
+          : build.liveCheck.ok === false
+            ? 'reported problems'
+            : 'no result yet'
+      }${build.liveCheck.status != null ? ` · HTTP ${build.liveCheck.status}` : ''}${
+        liveChecks.length > 0 ? ` · ${passedLive}/${liveChecks.length} checks passed` : ''
+      }`
+    : 'No live check yet';
+
+  return [
+    {
+      id: 'build',
+      label: 'Build',
+      state: buildState,
+      details: [
+        `Status: ${build.status}`,
+        build.buildLog
+          ? `Build log: ${logLines} line${logLines === 1 ? '' : 's'}`
+          : 'No build log returned yet',
+      ],
+    },
+    {
+      id: 'verify',
+      label: 'Verification',
+      state: verifyState,
+      details: [
+        tests
+          ? `${passedTests}/${tests.results.length} endpoint checks passed`
+          : 'No endpoint test results yet',
+        liveCheckDetail,
+      ],
+    },
+    {
+      id: 'publish',
+      label: 'Publish',
+      state: publishState,
+      details: [
+        build.repoFullName ? `GitHub: ${build.repoFullName}` : 'Not published to GitHub yet',
+        build.publicUrl
+          ? `Live at ${build.publicUrl}`
+          : build.deploymentStatus
+            ? `Deployment: ${build.deploymentStatus}`
+            : 'No deployment yet',
+      ],
+    },
+  ];
+}

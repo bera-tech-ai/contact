@@ -3,6 +3,7 @@ import * as Linking from 'expo-linking';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { EmptyState } from '../../src/components/EmptyState';
+import { AgentTimeline } from '../../src/components/AgentTimeline';
 import { ErrCard, Field } from '../../src/components/kit';
 import { shared } from '../../src/components/styles';
 import { StatusBadge } from '../../src/components/StatusBadge';
@@ -12,6 +13,7 @@ import {
   parseEnvText,
   type AgentBuild,
 } from '../../src/lib/api';
+import { buildElapsedMs, formatElapsedMs } from '../../src/lib/agentChat';
 import { colors } from '../../src/lib/theme';
 import { useSession } from '../../src/state/session';
 
@@ -143,6 +145,7 @@ export default function AgentBuildDetailScreen() {
   const inFlight = (AGENT_BUILD_IN_FLIGHT as readonly string[]).includes(build.status);
   const canRetry = build.status === 'failed' && !build.repoUrl;
   const canEdit = !!build.repoFullName && !!build.webDeploymentId;
+  const elapsedMs = buildElapsedMs(build);
 
   return (
     <ScrollView style={shared.screen} contentContainerStyle={shared.scroll}>
@@ -179,6 +182,16 @@ export default function AgentBuildDetailScreen() {
           <Text style={shared.primaryButtonText}>Open live site</Text>
         </Pressable>
       ) : null}
+
+      <Text style={shared.sectionTitle}>Progress</Text>
+      <View style={shared.card}>
+        {elapsedMs !== null ? (
+          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: 6 }}>
+            {inFlight ? `Running for ${formatElapsedMs(elapsedMs)}` : `Worked for ${formatElapsedMs(elapsedMs)}`}
+          </Text>
+        ) : null}
+        <AgentTimeline build={build} />
+      </View>
 
       {build.testResults ? (
         <>
