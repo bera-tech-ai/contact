@@ -9,10 +9,9 @@ import { useSession } from '../../src/state/session';
 
 /**
  * Referrals — GET /referrals/my + POST /referrals/apply.
- * Honest caveat: the routes use session-only requireAuth (referrals.ts:9,11)
- * even though openapi.yaml claims API-key access, so an API key gets 401
- * "Unauthorized" in practice. The screen surfaces that instead of faking it.
- * Reward claiming (POST /referrals/rewards/:id/claim) is session-only too
+ * API-key accessible since platform 0e4fa80 (the routes previously used
+ * session-only requireAuth even though openapi.yaml claimed key access).
+ * Reward claiming (POST /referrals/rewards/:id/claim) is session-only
  * and is NOT wired — the screen says so.
  */
 export default function ReferralsScreen() {
@@ -30,11 +29,7 @@ export default function ReferralsScreen() {
       setInfo(await client.getMyReferrals());
     } catch (e) {
       setError(
-        e instanceof ApiError
-          ? e.status === 401
-            ? 'The referrals endpoints need a website session — the server answers 401 to API keys even though the API spec lists them as key-accessible. Use the BeraHost website for referrals.'
-            : e.message
-          : 'Could not load referrals.',
+        e instanceof ApiError ? e.message : 'Could not load referrals.',
       );
     } finally {
       setLoading(false);
@@ -59,11 +54,7 @@ export default function ReferralsScreen() {
       await load();
     } catch (e) {
       setNote(
-        e instanceof ApiError
-          ? e.status === 401
-            ? 'Applying a referral code needs a website session — the server answers 401 to API keys.'
-            : e.message
-          : 'Could not apply the code.',
+        e instanceof ApiError ? e.message : 'Could not apply the code.',
       );
     } finally {
       setBusy(false);

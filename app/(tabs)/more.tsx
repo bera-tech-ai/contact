@@ -38,8 +38,13 @@ export default function MoreScreen() {
           onPress={() => router.push('/more/payments')}
         />
         <RowLink
+          title="Redeem a code"
+          subtitle="Apply a plan code to your account"
+          onPress={() => router.push('/more/redeem')}
+        />
+        <RowLink
           title="GitHub"
-          subtitle="Connection status and repositories"
+          subtitle="Connect with a token, repositories, disconnect"
           onPress={() => router.push('/more/github')}
         />
         <RowLink

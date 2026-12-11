@@ -177,7 +177,7 @@ export default function ProfileScreen() {
             <Text style={shared.dangerButtonText}>Sign out (clear API key)</Text>
           </Pressable>
           <Text style={[shared.mutedText, { marginTop: 16, textAlign: 'center' }]}>
-            BeraHost app v1.1.0 · Not phone-verified yet.
+            BeraHost app v1.1.1 · Not phone-verified yet.
           </Text>
         </>
       )}

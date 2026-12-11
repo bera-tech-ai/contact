@@ -9,7 +9,9 @@ import {
   parseBotLog,
   parseEnvText,
   parseMetrics,
+  parsePairingCode,
   parsePlatformStatus,
+  parseRedeemResult,
   parseSubscriptionStatus,
   parseWebDeployment,
 } from '../src/lib/api';
@@ -453,5 +455,82 @@ describe('v1.1.0 parsers', () => {
     });
     await client.createAgentBuild({ prompt: 'A bakery site', useBuiltinDb: true });
     expect(body).toEqual({ prompt: 'A bakery site', useBuiltinDb: true });
+  });
+});
+
+describe('v1.1.1 parsers + client (pairing code, GitHub token, redeem)', () => {
+  it('parses a pairing code and {code: null} when none detected', () => {
+    expect(
+      parsePairingCode({ code: 'ABCD-EFGH', phone: '254712345678', detectedAt: '2026-12-11T09:00:00.000Z' }),
+    ).toEqual({ code: 'ABCD-EFGH', phone: '254712345678', detectedAt: '2026-12-11T09:00:00.000Z' });
+    expect(parsePairingCode({ code: null })).toEqual({ code: null, phone: null, detectedAt: null });
+    expect(parsePairingCode(null)).toBeNull();
+  });
+
+  it('parses a redeem result', () => {
+    expect(
+      parseRedeemResult({ message: 'Code redeemed successfully', plan: 'gold', expiresAt: '2027-01-10T00:00:00.000Z' }),
+    ).toEqual({ message: 'Code redeemed successfully', plan: 'gold', expiresAt: '2027-01-10T00:00:00.000Z' });
+    expect(parseRedeemResult(null)).toBeNull();
+  });
+
+  it('client hits the new endpoints with the right bodies', async () => {
+    const calls: { url: string; body: string | undefined; method: string | undefined }[] = [];
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url: String(url), body: init.body as string | undefined, method: init.method });
+      if (String(url).includes('/paircode'))
+        return new Response(JSON.stringify({ code: 'ABCD-EFGH', phone: '254712345678', detectedAt: '2026-12-11T09:00:00.000Z' }), { status: 200 });
+      if (String(url).includes('/github/token'))
+        return new Response(JSON.stringify({ connected: true, method: 'token', login: 'bera-tech-ai', avatarUrl: null, userId: '123' }), { status: 200 });
+      if (String(url).includes('/github/disconnect'))
+        return new Response(JSON.stringify({ message: 'GitHub disconnected' }), { status: 200 });
+      if (String(url).includes('/redeem-codes/redeem'))
+        return new Response(JSON.stringify({ message: 'Code redeemed successfully', plan: 'gold', expiresAt: '2027-01-10T00:00:00.000Z' }), { status: 200 });
+      return new Response('{}', { status: 200 });
+    });
+    const client = new BeraHostClient({
+      hostUrl: 'https://berahost-fbeiqtj7.manus.space',
+      apiKey: 'test-key',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await expect(client.getPairingCode(1)).resolves.toEqual({
+      code: 'ABCD-EFGH',
+      phone: '254712345678',
+      detectedAt: '2026-12-11T09:00:00.000Z',
+    });
+    await expect(client.connectGithubWithToken('ghp_testtoken1234567890')).resolves.toMatchObject({
+      connected: true,
+      login: 'bera-tech-ai',
+    });
+    await expect(client.disconnectGithub()).resolves.toEqual({ message: 'GitHub disconnected' });
+    await expect(client.redeemCode('ABCDEF1234567890ABCDEF1234567890ABCD')).resolves.toEqual({
+      message: 'Code redeemed successfully',
+      plan: 'gold',
+      expiresAt: '2027-01-10T00:00:00.000Z',
+    });
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://berahost-fbeiqtj7.manus.space/api/deployments/1/paircode',
+      'https://berahost-fbeiqtj7.manus.space/api/github/token',
+      'https://berahost-fbeiqtj7.manus.space/api/github/disconnect',
+      'https://berahost-fbeiqtj7.manus.space/api/redeem-codes/redeem',
+    ]);
+    expect(calls.map((c) => c.method)).toEqual(['GET', 'POST', 'POST', 'POST']);
+    expect(JSON.parse(calls[1].body!)).toEqual({ token: 'ghp_testtoken1234567890' });
+    expect(JSON.parse(calls[3].body!)).toEqual({ code: 'ABCDEF1234567890ABCDEF1234567890ABCD' });
+  });
+
+  it('redeem surfaces the server 409 (already redeemed / invalid / limit)', async () => {
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify({ error: 'Already redeemed' }), { status: 409 }),
+    );
+    const client = new BeraHostClient({
+      hostUrl: 'https://berahost-fbeiqtj7.manus.space',
+      apiKey: 'test-key',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await expect(client.redeemCode('ABCDEF1234567890ABCDEF1234567890ABCD')).rejects.toMatchObject({
+      status: 409,
+      message: 'Already redeemed',
+    });
   });
 });

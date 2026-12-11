@@ -24,6 +24,7 @@ import {
   type BotLog,
   type DeploymentMetrics,
   type DomainOrder,
+  type PairingCode,
   type RestartSchedule,
 } from '../../../src/lib/api';
 import { colors } from '../../../src/lib/theme';
@@ -35,7 +36,9 @@ import { useSession } from '../../../src/state/session';
  *   Env edit (PUT /env — server MERGES sent keys into existing env;
  *   SESSION_ID locked; values are never returned for API keys, so only
  *   KEYS are shown and only new values you type are sent), Clone,
- *   Webhook (PUT + test), Restart schedule, Phone number (POST /phone).
+ *   Webhook (PUT + test), Restart schedule, Phone number (POST /phone),
+ *   Pairing code (GET /paircode — the code the bot itself logs when it
+ *   has no session; BeraHost does not generate it).
  * Web: GET /web-deployments/{id}, PATCH branch/autoDeploy, scannedVars,
  *   custom domain request + pay + verify, Open live URL.
  * There is NO logs endpoint for web deployments and NO dedicated restart
@@ -69,6 +72,8 @@ export default function DeploymentDetailScreen() {
   const [schedEnabled, setSchedEnabled] = useState(true);
   const [schedNote, setSchedNote] = useState('');
   const [phone, setPhone] = useState('');
+  const [pairCode, setPairCode] = useState<PairingCode | null>(null);
+  const [pairLoading, setPairLoading] = useState(false);
   const [searchQ, setSearchQ] = useState('');
   const [searchType, setSearchType] = useState<string>('all');
   const [searchTotal, setSearchTotal] = useState<number | null>(null);
@@ -266,6 +271,18 @@ export default function DeploymentDetailScreen() {
       setError(e instanceof ApiError ? e.message : 'Could not save the phone number.');
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function loadPairCode() {
+    setPairLoading(true);
+    setError(null);
+    try {
+      setPairCode(await client.getPairingCode(numericId));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not load the pairing code.');
+    } finally {
+      setPairLoading(false);
     }
   }
 
@@ -623,6 +640,49 @@ export default function DeploymentDetailScreen() {
                 {busy === 'Saving phone…' ? 'Saving…' : 'Save phone number'}
               </Text>
             </Pressable>
+          </View>
+
+          <Text style={shared.sectionTitle}>Pairing code</Text>
+          <View style={shared.card}>
+            <Text style={[shared.mutedText]}>
+              The bot prints a pairing code when it is running without a
+              WhatsApp session. BeraHost does not generate the code — this
+              shows the latest one the bot logged. Save the phone number
+              above and start the bot first, then fetch the code here.
+            </Text>
+            <Pressable
+              onPress={loadPairCode}
+              disabled={pairLoading}
+              style={[shared.outlineButton, { marginTop: 12, alignSelf: 'flex-start' }]}
+            >
+              <Text style={shared.outlineButtonText}>
+                {pairLoading ? 'Fetching…' : pairCode ? 'Refresh pairing code' : 'Get pairing code'}
+              </Text>
+            </Pressable>
+            {pairCode ? (
+              pairCode.code ? (
+                <>
+                  <Copyable label="Pairing code — enter it promptly in WhatsApp" value={pairCode.code} mono />
+                  <Text style={[shared.mutedText, { marginTop: 8 }]}>
+                    For: {pairCode.phone ?? 'unknown number'}
+                    {pairCode.detectedAt
+                      ? ` · detected ${new Date(pairCode.detectedAt).toLocaleString()}`
+                      : ''}
+                  </Text>
+                  <Text style={[shared.mutedText, { marginTop: 8 }]}>
+                    In WhatsApp: Linked Devices → Link a device → Link with
+                    phone number instead. The code stops working once the bot
+                    connects — if it fails, refresh here for a fresh one.
+                  </Text>
+                </>
+              ) : (
+                <Text style={[shared.mutedText, { marginTop: 12 }]}>
+                  No pairing code detected yet. The bot only prints one while
+                  it is running without a session — check the bot is started
+                  and wait a few seconds, then refresh.
+                </Text>
+              )
+            ) : null}
           </View>
         </>
       ) : (
