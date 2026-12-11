@@ -99,5 +99,3 @@ git checkout -b release/v1.1.2  # or: git tag v1.1.2 && git push origin v1.1.2
 
 Target repo: `bera-tech-ai/contact` (public). The APK is built by GitHub
 Actions — nothing is built or installed from this machine.
-
-<!-- v1.1.2 build retry: re-trigger Actions after npm ci failures -->
