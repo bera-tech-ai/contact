@@ -1,1 +1,572 @@
-aW1wb3J0IHsgdXNlRm9jdXNFZmZlY3QsIHVzZVJvdXRlciB9IGZyb20gJ2V4cG8tcm91dGVyJzsKaW1wb3J0ICogYXMgTGlua2luZyBmcm9tICdleHBvLWxpbmtpbmcnOwppbXBvcnQgUmVhY3QsIHsgdXNlQ2FsbGJhY2ssIHVzZUVmZmVjdCwgdXNlUmVmLCB1c2VTdGF0ZSB9IGZyb20gJ3JlYWN0JzsKaW1wb3J0IHsKICBBY3Rpdml0eUluZGljYXRvciwKICBBbGVydCwKICBGbGF0TGlzdCwKICBQcmVzc2FibGUsCiAgU2Nyb2xsVmlldywKICBUZXh0LAogIFRleHRJbnB1dCwKICBWaWV3LAp9IGZyb20gJ3JlYWN0LW5hdGl2ZSc7CmltcG9ydCB7IEZpZWxkIH0gZnJvbSAnLi4vLi4vc3JjL2NvbXBvbmVudHMva2l0JzsKaW1wb3J0IHsgc2hhcmVkIH0gZnJvbSAnLi4vLi4vc3JjL2NvbXBvbmVudHMvc3R5bGVzJzsKaW1wb3J0IHsgU3RhdHVzQmFkZ2UgfSBmcm9tICcuLi8uLi9zcmMvY29tcG9uZW50cy9TdGF0dXNCYWRnZSc7CmltcG9ydCB7CiAgQUdFTlRfQlVJTERfSU5fRkxJR0hULAogIEFwaUVycm9yLAogIHBhcnNlRW52VGV4dCwKICB0eXBlIEFnZW50QnVpbGQsCn0gZnJvbSAnLi4vLi4vc3JjL2xpYi9hcGknOwppbXBvcnQgewogIEFHRU5UX0dSRUVUSU5HLAogIEFHRU5UX0hFTFBfVEVYVCwKICBRVUlDS19QUk9NUFRTLAogIGRldGVjdEludGVudCwKICBuZXdNZXNzYWdlLAogIHN0YXR1c05hcnJhdGlvbiwKICB0cmltTWVzc2FnZXMsCiAgdHlwZSBDaGF0TWVzc2FnZSwKfSBmcm9tICcuLi8uLi9zcmMvbGliL2FnZW50Q2hhdCc7CmltcG9ydCB7IGxvYWRDaGF0SGlzdG9yeSwgc2F2ZUNoYXRIaXN0b3J5LCBjbGVhckNoYXRIaXN0b3J5IH0gZnJvbSAnLi4vLi4vc3JjL2xpYi9zdG9yYWdlJzsKaW1wb3J0IHsgY29sb3JzIH0gZnJvbSAnLi4vLi4vc3JjL2xpYi90aGVtZSc7CmltcG9ydCB7IHVzZVNlc3Npb24gfSBmcm9tICcuLi8uLi9zcmMvc3RhdGUvc2Vzc2lvbic7CgppbnRlcmZhY2UgUGVuZGluZ0J1aWxkIHsKICBwcm9tcHQ6IHN0cmluZzsKICB1c2VCdWlsdGluRGI6IGJvb2xlYW47CiAgYXBpVXJsOiBzdHJpbmc7CiAgZW52VGV4dDogc3RyaW5nOwp9Cgpjb25zdCBJTl9GTElHSFQgPSBBR0VOVF9CVUlMRF9JTl9GTElHSFQgYXMgcmVhZG9ubHkgc3RyaW5nW107CgovKioKICogQWdlbnQgQmVyYSwgYXMgYSBjaGF0IOKAlCB0aGUgd2F5IEJlcmEgQUkgd29ya3Mgb24gV2hhdHNBcHAuCiAqCiAqIFRoZSB1c2VyIHRhbGtzIGluIHBsYWluIGxhbmd1YWdlIChFbmdsaXNoLCBLaXN3YWhpbGkgb3IgU2hlbmcg4oCUIHRoZQogKiBwcm9tcHQgZ29lcyB0byB0aGUgc2VydmVyIGV4YWN0bHkgYXMgd3JpdHRlbikuIEJlZm9yZSBhbnl0aGluZyBpcwogKiBidWlsdCwgdGhlIGNoYXQgc2hvd3MgYSBjb25maXJtYXRpb24gY2FyZCBhbmQgb25seSAiQnVpbGQgaXQiIGNhbGxzCiAqIFBPU1QgL2FnZW50LWJlcmEvYnVpbGRzOyB0aGUgc2VydmVyIGl0c2VsZiBoYXMgbm8gcGxhbi1hcHByb3ZhbCBzdGVwLAogKiBzbyB0aGUgY29uZmlybWF0aW9uIGhhcHBlbnMgaGVyZSwgYmVmb3JlIHRoZSBjYWxsLiBXaGlsZSBhIGJ1aWxkCiAqIHJ1bnMsIHRoaXMgdGFiIHBvbGxzIHRoZSBidWlsZHMgbGlzdCBldmVyeSA1cyBhbmQgbmFycmF0ZXMgZWFjaAogKiBzdGF0dXMgY2hhbmdlIChwbGFubmluZyDihpIgZ2VuZXJhdGluZyDihpIgdGVzdGluZyDihpIgcHVibGlzaGluZyDihpIKICogZGVwbG95aW5nIOKGkiB2ZXJpZnlpbmcg4oaSIGxpdmUvZmFpbGVkKSwgZXhhY3RseSBhcyB0aGUgc2VydmVyIHJlcG9ydHMKICogaXQg4oCUIG5ldmVyIGNsYWltaW5nIHN1Y2Nlc3MgZWFybHkuIEEgZm9sbG93LXVwIG1lc3NhZ2Ugb24gYSBsaXZlIGFwcAogKiBpcyBzZW50IGFzIGFuIGVkaXQ7IGEgZmFpbGVkIGJ1aWxkIG9mZmVycyBSZXRyeTsgZXJyb3JzIGFyZSBzaG93bgogKiB2ZXJiYXRpbSB3aXRoIHRoZSBmaXggcGF0aC4gQ2hhdCBoaXN0b3J5IGlzIHN0b3JlZCBvbmx5IG9uIHRoaXMKICogcGhvbmUsIHBlciBob3N0LCBuZXdlc3QgNjAgbWVzc2FnZXMuCiAqCiAqIEhvbmVzdCBsaW1pdHM6IG5vIGxvZyBzdHJlYW1pbmcgZW5kcG9pbnQgZXhpc3RzIOKAlCBwb2xsaW5nIGlzIHRoZQogKiBtZWNoYW5pc20uIE5vIG5hdHVyYWwtbGFuZ3VhZ2UgZW5kcG9pbnQgZXhpc3RzIOKAlCBpbnRlbnQgcm91dGluZyBoZXJlCiAqIGlzIHNpbXBsZSBrZXl3b3JkIHJ1bGVzIChzZWUgYWdlbnRDaGF0LnRzKSwgdGhlIHNlcnZlciBnZXRzIHRoZSByYXcKICogcHJvbXB0LiBCdWlsZCBjYXJkcyBzaG93IERlcGxveS9SZWRlcGxveS9SZXRyeSBhbmQgdGhlIGxpdmUgVVJMIGZyb20KICogdGhlIHNlcnZlciwgbm90aGluZyBpbnZlbnRlZC4KICovCmV4cG9ydCBkZWZhdWx0IGZ1bmN0aW9uIEFnZW50QmVyYVNjcmVlbigpIHsKICBjb25zdCByb3V0ZXIgPSB1c2VSb3V0ZXIoKTsKICBjb25zdCB7IGNsaWVudCwgYXBpS2V5LCBob3N0SWQgfSA9IHVzZVNlc3Npb24oKTsKICBjb25zdCBbbWVzc2FnZXMsIHNldE1lc3NhZ2VzXSA9IHVzZVN0YXRlPENoYXRNZXNzYWdlW10+KFtdKTsKICBjb25zdCBbYnVpbGRzLCBzZXRCdWlsZHNdID0gdXNlU3RhdGU8QWdlbnRCdWlsZFtdPihbXSk7CiAgY29uc3QgW2hpc3RvcnlSZWFkeSwgc2V0SGlzdG9yeVJlYWR5XSA9IHVzZVN0YXRlKGZhbHNlKTsKICBjb25zdCBbbG9hZEVycm9yLCBzZXRMb2FkRXJyb3JdID0gdXNlU3RhdGU8c3RyaW5nIHwgbnVsbD4obnVsbCk7CiAgY29uc3QgW2lucHV0LCBzZXRJbnB1dF0gPSB1c2VTdGF0ZSgnJyk7CiAgY29uc3QgW2J1c3ksIHNldEJ1c3ldID0gdXNlU3RhdGUoZmFsc2UpOwogIGNvbnN0IFtwZW5kaW5nLCBzZXRQZW5kaW5nXSA9IHVzZVN0YXRlPFBlbmRpbmdCdWlsZCB8IG51bGw+KG51bGwpOwogIGNvbnN0IFtwZW5kaW5nTXNnSWQsIHNldFBlbmRpbmdNc2dJZF0gPSB1c2VTdGF0ZTxzdHJpbmcgfCBudWxsPihudWxsKTsKICBjb25zdCBbc2hvd09wdGlvbnMsIHNldFNob3dPcHRpb25zXSA9IHVzZVN0YXRlKGZhbHNlKTsKICBjb25zdCBsaXN0UmVmID0gdXNlUmVmPEZsYXRMaXN0PENoYXRNZXNzYWdlPj4obnVsbCk7CiAgY29uc3QgcHJldlN0YXR1c1JlZiA9IHVzZVJlZjxSZWNvcmQ8bnVtYmVyLCBzdHJpbmc+Pih7fSk7CiAgY29uc3QgbWVzc2FnZXNSZWYgPSB1c2VSZWY8Q2hhdE1lc3NhZ2VbXT4oW10pOwogIG1lc3NhZ2VzUmVmLmN1cnJlbnQgPSBtZXNzYWdlczsKCiAgY29uc3QgYnVpbGRzQnlJZCA9IHVzZUNhbGxiYWNrKAogICAgKGlkOiBudW1iZXIpID0+IGJ1aWxkcy5maW5kKChiKSA9PiBiLmlkID09PSBpZCkgPz8gbnVsbCwKICAgIFtidWlsZHNdLAogICk7CgogIC8qKiBMYXRlc3QgYnVpbGQgdGhpcyBjaGF0IGlzIHRhbGtpbmcgYWJvdXQgKG1vc3QgcmVjZW50IGJ1aWxkIGNhcmQpLiAqLwogIGNvbnN0IGxhdGVzdENoYXRCdWlsZCA9IHVzZUNhbGxiYWNrKCgpOiBBZ2VudEJ1aWxkIHwgbnVsbCA9PiB7CiAgICBmb3IgKGxldCBpID0gbWVzc2FnZXNSZWYuY3VycmVudC5sZW5ndGggLSAxOyBpID49IDA7IGktLSkgewogICAgICBjb25zdCBtID0gbWVzc2FnZXNSZWYuY3VycmVudFtpXTsKICAgICAgaWYgKG0uYnVpbGRJZCkgewogICAgICAgIGNvbnN0IGIgPSBidWlsZHNCeUlkKG0uYnVpbGRJZCk7CiAgICAgICAgaWYgKGIpIHJldHVybiBiOwogICAgICB9CiAgICB9CiAgICByZXR1cm4gbnVsbDsKICB9LCBbYnVpbGRzQnlJZF0pOwoKICBjb25zdCBhcHBlbmQgPSB1c2VDYWxsYmFjaygobXNnOiBDaGF0TWVzc2FnZSkgPT4gewogICAgc2V0TWVzc2FnZXMoKHByZXYpID0+IHRyaW1NZXNzYWdlcyhbLi4ucHJldiwgbXNnXSkpOwogIH0sIFtdKTsKCiAgLy8gLS0tLSBMb2FkOiBjaGF0IGhpc3RvcnkgKyBidWlsZHMgLS0tLQogIHVzZUVmZmVjdCgoKSA9PiB7CiAgICAoYXN5bmMgKCkgPT4gewogICAgICBjb25zdCBzYXZlZCA9IGF3YWl0IGxvYWRDaGF0SGlzdG9yeShob3N0SWQpOwogICAgICBpZiAoc2F2ZWQubGVuZ3RoID4gMCkgewogICAgICAgIHNldE1lc3NhZ2VzKHNhdmVkKTsKICAgICAgfSBlbHNlIHsKICAgICAgICBzZXRNZXNzYWdlcyhbbmV3TWVzc2FnZSgnYWdlbnQnLCBBR0VOVF9HUkVFVElORywgeyBraW5kOiAnaW5mbycgfSldKTsKICAgICAgfQogICAgICBzZXRIaXN0b3J5UmVhZHkodHJ1ZSk7CiAgICB9KSgpOwogIH0sIFtob3N0SWRdKTsKCiAgdXNlRWZmZWN0KCgpID0+IHsKICAgIGlmIChoaXN0b3J5UmVhZHkpIHZvaWQgc2F2ZUNoYXRIaXN0b3J5KGhvc3RJZCwgbWVzc2FnZXMpOwogIH0sIFttZXNzYWdlcywgaGlzdG9yeVJlYWR5LCBob3N0SWRdKTsKCiAgY29uc3QgbG9hZEJ1aWxkcyA9IHVzZUNhbGxiYWNrKGFzeW5jICgpID0+IHsKICAgIGlmICghYXBpS2V5KSByZXR1cm47CiAgICB0cnkgewogICAgICBjb25zdCBsaXN0ID0gYXdhaXQgY2xpZW50Lmxpc3RBZ2VudEJ1aWxkcygpOwogICAgICBzZXRCdWlsZHMobGlzdCk7CiAgICAgIHNldExvYWRFcnJvcihudWxsKTsKICAgIH0gY2F0Y2ggKGUpIHsKICAgICAgc2V0TG9hZEVycm9yKGUgaW5zdGFuY2VvZiBBcGlFcnJvciA/IGUubWVzc2FnZSA6ICdDb3VsZCBub3QgbG9hZCBBZ2VudCBCZXJhIGJ1aWxkcy4nKTsKICAgIH0KICB9LCBbY2xpZW50LCBhcGlLZXldKTsKCiAgdXNlRm9jdXNFZmZlY3QoCiAgICB1c2VDYWxsYmFjaygoKSA9PiB7CiAgICAgIGxvYWRCdWlsZHMoKTsKICAgIH0sIFtsb2FkQnVpbGRzXSksCiAgKTsKCiAgLy8gLS0tLSBQb2xsIHdoaWxlIGFueSBidWlsZCBpcyBpbiBmbGlnaHQ7IG5hcnJhdGUgc3RhdHVzIGNoYW5nZXMgLS0tLQogIHVzZUVmZmVjdCgoKSA9PiB7CiAgICBpZiAoIWJ1aWxkcy5zb21lKChiKSA9PiBJTl9GTElHSFQuaW5jbHVkZXMoYi5zdGF0dXMpKSkgcmV0dXJuOwogICAgY29uc3QgdCA9IHNldEludGVydmFsKCgpID0+IHsKICAgICAgdm9pZCBsb2FkQnVpbGRzKCk7CiAgICB9LCA1MDAwKTsKICAgIHJldHVybiAoKSA9PiBjbGVhckludGVydmFsKHQpOwogIH0sIFtidWlsZHMsIGxvYWRCdWlsZHNdKTsKCiAgdXNlRWZmZWN0KCgpID0+IHsKICAgIGZvciAoY29uc3QgYiBvZiBidWlsZHMpIHsKICAgICAgY29uc3QgcHJldiA9IHByZXZTdGF0dXNSZWYuY3VycmVudFtiLmlkXTsKICAgICAgaWYgKHByZXYgPT09IHVuZGVmaW5lZCkgewogICAgICAgIHByZXZTdGF0dXNSZWYuY3VycmVudFtiLmlkXSA9IGIuc3RhdHVzOwogICAgICAgIGNvbnRpbnVlOwogICAgICB9CiAgICAgIGlmIChwcmV2ID09PSBiLnN0YXR1cykgY29udGludWU7CiAgICAgIHByZXZTdGF0dXNSZWYuY3VycmVudFtiLmlkXSA9IGIuc3RhdHVzOwogICAgICBjb25zdCBpbkNoYXQgPSBtZXNzYWdlc1JlZi5jdXJyZW50LnNvbWUoKG0pID0+IG0uYnVpbGRJZCA9PT0gYi5pZCk7CiAgICAgIGlmICghaW5DaGF0KSBjb250aW51ZTsKICAgICAgaWYgKGIuc3RhdHVzID09PSAnbGl2ZScpIHsKICAgICAgICBhcHBlbmQoCiAgICAgICAgICBuZXdNZXNzYWdlKAogICAgICAgICAgICAnYWdlbnQnLAogICAgICAgICAgICBgSXQncyBsaXZlIOKAlCAke2IubmFtZX0gaXMgdXAgYXQgJHtiLnB1YmxpY1VybCA/PyAndGhlIGxpbmsgYmVsb3cnfS4gT3BlbiBpdCBmcm9tIHRoZSBjYXJkLCBvciB0ZWxsIG1lIHdoYXQgdG8gY2hhbmdlIGFuZCBJJ2xsIGVkaXQgaXQuYCwKICAgICAgICAgICAgeyBidWlsZElkOiBiLmlkLCBraW5kOiAnYnVpbGQnIH0sCiAgICAgICAgICApLAogICAgICAgICk7CiAgICAgIH0gZWxzZSBpZiAoYi5zdGF0dXMgPT09ICdmYWlsZWQnKSB7CiAgICAgICAgYXBwZW5kKAogICAgICAgICAgbmV3TWVzc2FnZSgKICAgICAgICAgICAgJ2FnZW50JywKICAgICAgICAgICAgYFRoZSBidWlsZCBmYWlsZWQuJHtiLmVycm9yID8gYCBUaGUgc2VydmVyIHNhaWQ6ICR7Yi5lcnJvcn1gIDogJyd9IFlvdSBjYW4gcmV0cnkgaXQgZnJvbSB0aGUgY2FyZCwgb3IgdGVsbCBtZSB3aGF0IHRvIGNoYW5nZS5gLAogICAgICAgICAgICB7IGJ1aWxkSWQ6IGIuaWQsIGtpbmQ6ICdidWlsZCcgfSwKICAgICAgICAgICksCiAgICAgICAgKTsKICAgICAgfSBlbHNlIGlmIChJTl9GTElHSFQuaW5jbHVkZXMoYi5zdGF0dXMpKSB7CiAgICAgICAgYXBwZW5kKG5ld01lc3NhZ2UoJ2FnZW50JywgYCR7Yi5uYW1lfTogJHtzdGF0dXNOYXJyYXRpb24oYi5zdGF0dXMpfWAsIHsgYnVpbGRJZDogYi5pZCB9KSk7CiAgICAgIH0KICAgIH0KICB9LCBbYnVpbGRzLCBhcHBlbmRdKTsKCiAgdXNlRWZmZWN0KCgpID0+IHsKICAgIGlmIChtZXNzYWdlcy5sZW5ndGggPiAwKSB7CiAgICAgIGxpc3RSZWYuY3VycmVudD8uc2Nyb2xsVG9FbmQoeyBhbmltYXRlZDogdHJ1ZSB9KTsKICAgIH0KICB9LCBbbWVzc2FnZXMubGVuZ3RoXSk7CgogIC8vIC0tLS0gRml4IHBhdGhzIGZvciB0aGUgZXJyb3JzIHRoZSBzZXJ2ZXIgYWN0dWFsbHkgcmV0dXJucyAtLS0tCiAgZnVuY3Rpb24gZml4UGF0aChlOiBBcGlFcnJvcik6IHN0cmluZyB7CiAgICBpZiAoZS5zdGF0dXMgPT09IDQwMikgewogICAgICByZXR1cm4gJyBGaXg6IGFuIGFjdGl2ZSBzdWJzY3JpcHRpb24gaXMgbmVlZGVkIOKAlCBzdWJzY3JpYmUgZnJvbSBNb3JlIOKGkiBQYXltZW50cywgdGhlbiB0cnkgYWdhaW4uJzsKICAgIH0KICAgIGlmIChlLnN0YXR1cyA9PT0gNDA5ICYmIGUubWVzc2FnZS5pbmNsdWRlcygnR2l0SHViJykpIHsKICAgICAgcmV0dXJuICcgRml4OiBjb25uZWN0IEdpdEh1YiBmcm9tIE1vcmUg4oaSIEdpdEh1YiwgdGhlbiB0cnkgYWdhaW4uJzsKICAgIH0KICAgIHJldHVybiAnJzsKICB9CgogIGFzeW5jIGZ1bmN0aW9uIHN0YXJ0QnVpbGQocDogUGVuZGluZ0J1aWxkKSB7CiAgICBjb25zdCB7IGVudiwgZXJyb3JzIH0gPSBwYXJzZUVudlRleHQocC5lbnZUZXh0KTsKICAgIGlmIChlcnJvcnMubGVuZ3RoID4gMCkgewogICAgICBhcHBlbmQobmV3TWVzc2FnZSgnYWdlbnQnLCBgSSBjb3VsZG4ndCB1c2UgdGhvc2UgZW52aXJvbm1lbnQgdmFyaWFibGVzOlxuJHtlcnJvcnMuam9pbignXG4nKX1gKSk7CiAgICAgIHJldHVybjsKICAgIH0KICAgIHNldEJ1c3kodHJ1ZSk7CiAgICB0cnkgewogICAgICBjb25zdCBiID0gYXdhaXQgY2xpZW50LmNyZWF0ZUFnZW50QnVpbGQoewogICAgICAgIHByb21wdDogcC5wcm9tcHQudHJpbSgpLAogICAgICAgIGVudlZhcnM6IE9iamVjdC5rZXlzKGVudikubGVuZ3RoID4gMCA/IGVudiA6IHVuZGVmaW5lZCwKICAgICAgICB1c2VCdWlsdGluRGI6IHAudXNlQnVpbHRpbkRiLAogICAgICAgIGFwaVVybDogcC5hcGlVcmwudHJpbSgpIHx8IHVuZGVmaW5lZCwKICAgICAgfSk7CiAgICAgIHByZXZTdGF0dXNSZWYuY3VycmVudFtiLmlkXSA9IGIuc3RhdHVzOwogICAgICBpZiAocGVuZGluZ01zZ0lkKSB7CiAgICAgICAgc2V0TWVzc2FnZXMoKHByZXYpID0+IHByZXYuZmlsdGVyKChtKSA9PiBtLmlkICE9PSBwZW5kaW5nTXNnSWQpKTsKICAgICAgICBzZXRQZW5kaW5nTXNnSWQobnVsbCk7CiAgICAgIH0KICAgICAgc2V0UGVuZGluZyhudWxsKTsKICAgICAgc2V0U2hvd09wdGlvbnMoZmFsc2UpOwogICAgICBhcHBlbmQoCiAgICAgICAgbmV3TWVzc2FnZSgnYWdlbnQnLCBgQnVpbGRpbmcgJHtiLm5hbWV9IOKAlCBJJ2xsIHJlcG9ydCBlYWNoIHN0ZXAgaGVyZS5gLCB7CiAgICAgICAgICBidWlsZElkOiBiLmlkLAogICAgICAgICAga2luZDogJ2J1aWxkJywKICAgICAgICB9KSwKICAgICAgKTsKICAgICAgc2V0QnVpbGRzKChwcmV2KSA9PiBbYiwgLi4ucHJldl0pOwogICAgfSBjYXRjaCAoZSkgewogICAgICBhcHBlbmQoCiAgICAgICAgbmV3TWVzc2FnZSgKICAgICAgICAgICdhZ2VudCcsCiAgICAgICAgICBlIGluc3RhbmNlb2YgQXBpRXJyb3IgPyBgSSBjb3VsZG4ndCBzdGFydCB0aGUgYnVpbGQ6ICR7ZS5tZXNzYWdlfSR7Zml4UGF0aChlKX1gIDogJ0kgY291bGRuXCd0IHN0YXJ0IHRoZSBidWlsZC4nLAogICAgICAgICksCiAgICAgICk7CiAgICB9IGZpbmFsbHkgewogICAgICBzZXRCdXN5KGZhbHNlKTsKICAgIH0KICB9CgogIGFzeW5jIGZ1bmN0aW9uIHNlbmRFZGl0KGJ1aWxkOiBBZ2VudEJ1aWxkLCBpbnN0cnVjdGlvbjogc3RyaW5nKSB7CiAgICBzZXRCdXN5KHRydWUpOwogICAgdHJ5IHsKICAgICAgY29uc3QgZWRpdCA9IGF3YWl0IGNsaWVudC5lZGl0QWdlbnRCdWlsZChidWlsZC5pZCwgaW5zdHJ1Y3Rpb24pOwogICAgICBwcmV2U3RhdHVzUmVmLmN1cnJlbnRbZWRpdC5pZF0gPSBlZGl0LnN0YXR1czsKICAgICAgYXBwZW5kKAogICAgICAgIG5ld01lc3NhZ2UoJ2FnZW50JywgYEVkaXRpbmcgJHtidWlsZC5uYW1lfSDigJQgJHtpbnN0cnVjdGlvbn1gLCB7CiAgICAgICAgICBidWlsZElkOiBlZGl0LmlkLAogICAgICAgICAga2luZDogJ2J1aWxkJywKICAgICAgICB9KSwKICAgICAgKTsKICAgICAgc2V0QnVpbGRzKChwcmV2KSA9PiBbZWRpdCwgLi4ucHJldl0pOwogICAgfSBjYXRjaCAoZSkgewogICAgICBhcHBlbmQoCiAgICAgICAgbmV3TWVzc2FnZSgKICAgICAgICAgICdhZ2VudCcsCiAgICAgICAgICBlIGluc3RhbmNlb2YgQXBpRXJyb3IgPyBgSSBjb3VsZG4ndCBzdGFydCB0aGUgZWRpdDogJHtlLm1lc3NhZ2V9JHtmaXhQYXRoKGUpfWAgOiAnSSBjb3VsZG5cJ3Qgc3RhcnQgdGhlIGVkaXQuJywKICAgICAgICApLAogICAgICApOwogICAgfSBmaW5hbGx5IHsKICAgICAgc2V0QnVzeShmYWxzZSk7CiAgICB9CiAgfQoKICBhc3luYyBmdW5jdGlvbiBzZW5kKHRleHQ6IHN0cmluZykgewogICAgY29uc3QgdHJpbW1lZCA9IHRleHQudHJpbSgpOwogICAgaWYgKCF0cmltbWVkIHx8IGJ1c3kpIHJldHVybjsKICAgIHNldElucHV0KCcnKTsKICAgIGFwcGVuZChuZXdNZXNzYWdlKCd1c2VyJywgdHJpbW1lZCkpOwogICAgY29uc3QgbGF0ZXN0ID0gbGF0ZXN0Q2hhdEJ1aWxkKCk7CiAgICBjb25zdCBpbkZsaWdodCA9ICEhbGF0ZXN0ICYmIElOX0ZMSUdIVC5pbmNsdWRlcyhsYXRlc3Quc3RhdHVzKTsKICAgIGNvbnN0IGludGVudCA9IGRldGVjdEludGVudCh0cmltbWVkLCB7IGxhdGVzdEJ1aWxkOiBsYXRlc3QsIGxhdGVzdEluRmxpZ2h0OiBpbkZsaWdodCB9KTsKCiAgICBpZiAoaW50ZW50ID09PSAnaGVscCcpIHsKICAgICAgYXBwZW5kKG5ld01lc3NhZ2UoJ2FnZW50JywgQUdFTlRfSEVMUF9URVhULCB7IGtpbmQ6ICdpbmZvJyB9KSk7CiAgICAgIHJldHVybjsKICAgIH0KICAgIGlmIChpbnRlbnQgPT09ICdzdGF0dXMnKSB7CiAgICAgIGNvbnN0IGIgPSBsYXRlc3QhOwogICAgICBhcHBlbmQoCiAgICAgICAgbmV3TWVzc2FnZSgKICAgICAgICAgICdhZ2VudCcsCiAgICAgICAgICBgJHtiLm5hbWV9IGlzICR7Yi5zdGF0dXN9LiR7Yi5zdGF0dXMgPT09ICdsaXZlJyAmJiBiLnB1YmxpY1VybCA/IGAgTGl2ZSBhdCAke2IucHVibGljVXJsfS5gIDogJyd9JHtiLmVycm9yID8gYCBMYXN0IGVycm9yOiAke2IuZXJyb3J9YCA6ICcnfWAsCiAgICAgICAgICB7IGJ1aWxkSWQ6IGIuaWQsIGtpbmQ6ICdidWlsZCcgfSwKICAgICAgICApLAogICAgICApOwogICAgICByZXR1cm47CiAgICB9CiAgICBpZiAoaW50ZW50ID09PSAnZWRpdCcpIHsKICAgICAgY29uc3QgYiA9IGxhdGVzdCE7CiAgICAgIGlmIChpbkZsaWdodCkgewogICAgICAgIGFwcGVuZCgKICAgICAgICAgIG5ld01lc3NhZ2UoJ2FnZW50JywgYCR7Yi5uYW1lfSBpcyBzdGlsbCAke2Iuc3RhdHVzfSDigJQgbGV0IGl0IGZpbmlzaCBmaXJzdCwgdGhlbiB0ZWxsIG1lIHdoYXQgdG8gY2hhbmdlLmApLAogICAgICAgICk7CiAgICAgICAgcmV0dXJuOwogICAgICB9CiAgICAgIGF3YWl0IHNlbmRFZGl0KGIsIHRyaW1tZWQpOwogICAgICByZXR1cm47CiAgICB9CiAgICAvLyBOZXcgYnVpbGQ6IG5lZWRzIGEgc2VudGVuY2UsIHRoZW4gYSBjb25maXJtYXRpb24gY2FyZCDigJQgbm90aGluZyBpcwogICAgLy8gc2VudCB0byB0aGUgc2VydmVyIHVudGlsIHRoZSB1c2VyIHRhcHMgIkJ1aWxkIGl0Ii4KICAgIGlmICh0cmltbWVkLmxlbmd0aCA8IDgpIHsKICAgICAgYXBwZW5kKAogICAgICAgIG5ld01lc3NhZ2UoJ2FnZW50JywgJ1RlbGwgbWUgYSBiaXQgbW9yZSDigJQgYSBzZW50ZW5jZSBvciB0d28gYWJvdXQgdGhlIHdlYnNpdGUgeW91IHdhbnQsIHNvIEkgYnVpbGQgdGhlIHJpZ2h0IHRoaW5nLicpLAogICAgICApOwogICAgICByZXR1cm47CiAgICB9CiAgICBpZiAocGVuZGluZykgewogICAgICBhcHBlbmQobmV3TWVzc2FnZSgnYWdlbnQnLCAnWW91IGFscmVhZHkgaGF2ZSBhIGJ1aWxkIHdhaXRpbmcgZm9yIGNvbmZpcm1hdGlvbiBhYm92ZSDigJQgdGFwICJCdWlsZCBpdCIgb3IgIkNoYW5nZSBpdCIgZmlyc3QuJykpOwogICAgICByZXR1cm47CiAgICB9CiAgICBjb25zdCBwOiBQZW5kaW5nQnVpbGQgPSB7IHByb21wdDogdHJpbW1lZCwgdXNlQnVpbHRpbkRiOiBmYWxzZSwgYXBpVXJsOiAnJywgZW52VGV4dDogJycgfTsKICAgIHNldFBlbmRpbmcocCk7CiAgICBjb25zdCBtc2cgPSBuZXdNZXNzYWdlKAogICAgICAnYWdlbnQnLAogICAgICBgSGVyZSdzIHdoYXQgSSdsbCBidWlsZDpcbiR7dHJpbW1lZH1cblxuQnVpbHQtaW4gZGF0YWJhc2U6IG9mZi4gTm8gZXh0cmEgZW52aXJvbm1lbnQgdmFyaWFibGVzLiBDaGVjayBpdCwgY2hhbmdlIHRoZSBvcHRpb25zIGJlbG93IGlmIHlvdSBuZWVkIHRoZW0sIHRoZW4gdGFwICJCdWlsZCBpdCIuYCwKICAgICAgeyBraW5kOiAnY29uZmlybScgfSwKICAgICk7CiAgICBzZXRQZW5kaW5nTXNnSWQobXNnLmlkKTsKICAgIGFwcGVuZChtc2cpOwogIH0KCiAgYXN5bmMgZnVuY3Rpb24gcnVuQnVpbGRBY3Rpb24obGFiZWw6IHN0cmluZywgYnVpbGQ6IEFnZW50QnVpbGQsIGZuOiAoKSA9PiBQcm9taXNlPEFnZW50QnVpbGQ+KSB7CiAgICBzZXRCdXN5KHRydWUpOwogICAgdHJ5IHsKICAgICAgY29uc3QgdXBkYXRlZCA9IGF3YWl0IGZuKCk7CiAgICAgIHByZXZTdGF0dXNSZWYuY3VycmVudFt1cGRhdGVkLmlkXSA9IHVwZGF0ZWQuc3RhdHVzOwogICAgICBzZXRCdWlsZHMoKHByZXYpID0+IHByZXYubWFwKChiKSA9PiAoYi5pZCA9PT0gdXBkYXRlZC5pZCA/IHVwZGF0ZWQgOiBiKSkpOwogICAgICBhcHBlbmQobmV3TWVzc2FnZSgnYWdlbnQnLCBgJHtsYWJlbH0gc3RhcnRlZCBmb3IgJHt1cGRhdGVkLm5hbWV9IOKAlCBzdGF0dXMgaXMgbm93ICR7dXBkYXRlZC5zdGF0dXN9LmAsIHsgYnVpbGRJZDogdXBkYXRlZC5pZCwga2luZDogJ2J1aWxkJyB9KSk7CiAgICB9IGNhdGNoIChlKSB7CiAgICAgIGFwcGVuZCgKICAgICAgICBuZXdNZXNzYWdlKCdhZ2VudCcsIGUgaW5zdGFuY2VvZiBBcGlFcnJvciA/IGAke2xhYmVsfSBmYWlsZWQ6ICR7ZS5tZXNzYWdlfSR7Zml4UGF0aChlKX1gIDogYCR7bGFiZWx9IGZhaWxlZC5gKSwKICAgICAgKTsKICAgIH0gZmluYWxseSB7CiAgICAgIHNldEJ1c3koZmFsc2UpOwogICAgfQogIH0KCiAgZnVuY3Rpb24gY29uZmlybVJlZGVwbG95KGJ1aWxkOiBBZ2VudEJ1aWxkKSB7CiAgICBBbGVydC5hbGVydCgKICAgICAgJ1JlZGVwbG95IHRoaXMgYXBwPycsCiAgICAgICdUaGUgZXhpc3RpbmcgZGVwbG95bWVudCBpcyByZS1jbG9uZWQgZnJvbSBpdHMgcmVwb3NpdG9yeSBhcyBpdCBzdGFuZHMgbm93LiBObyBuZXcgcmVwb3NpdG9yeSBvciBkZXBsb3ltZW50IGlzIGNyZWF0ZWQuJywKICAgICAgWwogICAgICAgIHsgdGV4dDogJ0NhbmNlbCcsIHN0eWxlOiAnY2FuY2VsJyB9LAogICAgICAgIHsgdGV4dDogJ1JlZGVwbG95Jywgb25QcmVzczogKCkgPT4gcnVuQnVpbGRBY3Rpb24oJ1JlZGVwbG95JywgYnVpbGQsICgpID0+IGNsaWVudC5yZWRlcGxveUFnZW50QnVpbGQoYnVpbGQuaWQpKSB9LAogICAgICBdLAogICAgKTsKICB9CgogIGFzeW5jIGZ1bmN0aW9uIGNsZWFyQ2hhdCgpIHsKICAgIGF3YWl0IGNsZWFyQ2hhdEhpc3RvcnkoaG9zdElkKTsKICAgIHNldE1lc3NhZ2VzKFtuZXdNZXNzYWdlKCdhZ2VudCcsIEFHRU5UX0dSRUVUSU5HLCB7IGtpbmQ6ICdpbmZvJyB9KV0pOwogICAgc2V0UGVuZGluZyhudWxsKTsKICAgIHNldFBlbmRpbmdNc2dJZChudWxsKTsKICB9CgogIGZ1bmN0aW9uIHJlbmRlckJ1aWxkQ2FyZChidWlsZElkOiBudW1iZXIpIHsKICAgIGNvbnN0IGIgPSBidWlsZHNCeUlkKGJ1aWxkSWQpOwogICAgaWYgKCFiKSByZXR1cm4gbnVsbDsKICAgIGNvbnN0IGluRmxpZ2h0ID0gSU5fRkxJR0hULmluY2x1ZGVzKGIuc3RhdHVzKTsKICAgIGNvbnN0IGNhblJldHJ5ID0gYi5zdGF0dXMgPT09ICdmYWlsZWQnICYmICFiLnJlcG9Vcmw7CiAgICByZXR1cm4gKAogICAgICA8VmlldyBzdHlsZT17W3NoYXJlZC5jYXJkLCB7IG1hcmdpblRvcDogOCB9XX0+CiAgICAgICAgPFZpZXcgc3R5bGU9e3sgZmxleERpcmVjdGlvbjogJ3JvdycsIGFsaWduSXRlbXM6ICdjZW50ZXInLCBnYXA6IDggfX0+CiAgICAgICAgICA8VGV4dCBzdHlsZT17eyBjb2xvcjogY29sb3JzLnRleHQsIGZvbnRTaXplOiAxNSwgZm9udFdlaWdodDogJzcwMCcsIGZsZXg6IDEgfX0gbnVtYmVyT2ZMaW5lcz17MX0+CiAgICAgICAgICAgIHtiLm5hbWV9CiAgICAgICAgICA8L1RleHQ+CiAgICAgICAgICA8U3RhdHVzQmFkZ2Ugc3RhdHVzPXtiLnN0YXR1c30gLz4KICAgICAgICA8L1ZpZXc+CiAgICAgICAge2IucGxhbiA/ICgKICAgICAgICAgIDxUZXh0IHN0eWxlPXtbc2hhcmVkLm11dGVkVGV4dCwgeyBtYXJnaW5Ub3A6IDYgfV19IG51bWJlck9mTGluZXM9ezN9PgogICAgICAgICAgICB7Yi5wbGFufQogICAgICAgICAgPC9UZXh0PgogICAgICAgICkgOiBudWxsfQogICAgICAgIHtiLnB1YmxpY1VybCA/ICgKICAgICAgICAgIDxUZXh0IHN0eWxlPXtbc2hhcmVkLm11dGVkVGV4dCwgeyBtYXJnaW5Ub3A6IDQgfV19IG51bWJlck9mTGluZXM9ezF9PgogICAgICAgICAgICB7Yi5wdWJsaWNVcmx9CiAgICAgICAgICA8L1RleHQ+CiAgICAgICAgKSA6IG51bGx9CiAgICAgICAge2IuZXJyb3IgPyAoCiAgICAgICAgICA8VGV4dCBzdHlsZT17W3NoYXJlZC5lcnJvclRleHQsIHsgbWFyZ2luVG9wOiA0IH1dfT57Yi5lcnJvcn08L1RleHQ+CiAgICAgICAgKSA6IG51bGx9CiAgICAgICAge2luRmxpZ2h0ID8gKAogICAgICAgICAgPFRleHQgc3R5bGU9e1tzaGFyZWQubXV0ZWRUZXh0LCB7IG1hcmdpblRvcDogNiB9XX0+QnVpbGRpbmcg4oCUIHRoaXMgY2hhdCB1cGRhdGVzIGV2ZXJ5IDUgc2Vjb25kcy48L1RleHQ+CiAgICAgICAgKSA6IG51bGx9CiAgICAgICAgPFZpZXcgc3R5bGU9e3sgZmxleERpcmVjdGlvbjogJ3JvdycsIGZsZXhXcmFwOiAnd3JhcCcsIGdhcDogOCwgbWFyZ2luVG9wOiAxMiB9fT4KICAgICAgICAgIHtiLnB1YmxpY1VybCA/ICgKICAgICAgICAgICAgPFByZXNzYWJsZSBvblByZXNzPXsoKSA9PiBMaW5raW5nLm9wZW5VUkwoYi5wdWJsaWNVcmwhKX0gc3R5bGU9e3NoYXJlZC5vdXRsaW5lQnV0dG9ufT4KICAgICAgICAgICAgICA8VGV4dCBzdHlsZT17c2hhcmVkLm91dGxpbmVCdXR0b25UZXh0fT5PcGVuIGxpdmUgc2l0ZTwvVGV4dD4KICAgICAgICAgICAgPC9QcmVzc2FibGU+CiAgICAgICAgICApIDogbnVsbH0KICAgICAgICAgIDxQcmVzc2FibGUgb25QcmVzcz17KCkgPT4gcm91dGVyLnB1c2goYC9hZ2VudC1iZXJhLyR7Yi5pZH1gKX0gc3R5bGU9e3NoYXJlZC5vdXRsaW5lQnV0dG9ufT4KICAgICAgICAgICAgPFRleHQgc3R5bGU9e3NoYXJlZC5vdXRsaW5lQnV0dG9uVGV4dH0+RGV0YWlscyAmIGxvZzwvVGV4dD4KICAgICAgICAgIDwvUHJlc3NhYmxlPgogICAgICAgICAge2Iud2ViRGVwbG95bWVudElkID8gKAogICAgICAgICAgICA8UHJlc3NhYmxlIG9uUHJlc3M9eygpID0+IGNvbmZpcm1SZWRlcGxveShiKX0gZGlzYWJsZWQ9e2J1c3l9IHN0eWxlPXtzaGFyZWQub3V0bGluZUJ1dHRvbn0+CiAgICAgICAgICAgICAgPFRleHQgc3R5bGU9e3NoYXJlZC5vdXRsaW5lQnV0dG9uVGV4dH0+UmVkZXBsb3k8L1RleHQ+CiAgICAgICAgICAgIDwvUHJlc3NhYmxlPgogICAgICAgICAgKSA6IG51bGx9CiAgICAgICAgICB7Y2FuUmV0cnkgPyAoCiAgICAgICAgICAgIDxQcmVzc2FibGUKICAgICAgICAgICAgICBvblByZXNzPXsoKSA9PiBydW5CdWlsZEFjdGlvbignUmV0cnknLCBiLCAoKSA9PiBjbGllbnQucmV0cnlBZ2VudEJ1aWxkKGIuaWQpKX0KICAgICAgICAgICAgICBkaXNhYmxlZD17YnVzeX0KICAgICAgICAgICAgICBzdHlsZT17c2hhcmVkLm91dGxpbmVCdXR0b259CiAgICAgICAgICAgID4KICAgICAgICAgICAgICA8VGV4dCBzdHlsZT17c2hhcmVkLm91dGxpbmVCdXR0b25UZXh0fT5SZXRyeTwvVGV4dD4KICAgICAgICAgICAgPC9QcmVzc2FibGU+CiAgICAgICAgICApIDogbnVsbH0KICAgICAgICA8L1ZpZXc+CiAgICAgIDwvVmlldz4KICAgICk7CiAgfQoKICBmdW5jdGlvbiByZW5kZXJDb25maXJtQ2FyZChtc2c6IENoYXRNZXNzYWdlKSB7CiAgICBpZiAoIXBlbmRpbmcpIHJldHVybiBudWxsOwogICAgcmV0dXJuICgKICAgICAgPFZpZXcgc3R5bGU9e1tzaGFyZWQuY2FyZCwgeyBtYXJnaW5Ub3A6IDgsIGJvcmRlckNvbG9yOiBjb2xvcnMucmVkIH1dfT4KICAgICAgICA8VGV4dCBzdHlsZT17eyBjb2xvcjogY29sb3JzLnRleHQsIGZvbnRTaXplOiAxNSwgZm9udFdlaWdodDogJzcwMCcgfX0+Q29uZmlybSB0aGlzIGJ1aWxkPC9UZXh0PgogICAgICAgIDxUZXh0IHN0eWxlPXtbc2hhcmVkLm11dGVkVGV4dCwgeyBtYXJnaW5Ub3A6IDYgfV19PntwZW5kaW5nLnByb21wdH08L1RleHQ+CiAgICAgICAgPFByZXNzYWJsZQogICAgICAgICAgb25QcmVzcz17KCkgPT4gc2V0U2hvd09wdGlvbnMoKHYpID0+ICF2KX0KICAgICAgICAgIHN0eWxlPXtbc2hhcmVkLm91dGxpbmVCdXR0b24sIHsgbWFyZ2luVG9wOiAxMiwgYWxpZ25TZWxmOiAnZmxleC1zdGFydCcgfV19CiAgICAgICAgPgogICAgICAgICAgPFRleHQgc3R5bGU9e3NoYXJlZC5vdXRsaW5lQnV0dG9uVGV4dH0+e3Nob3dPcHRpb25zID8gJ0hpZGUgb3B0aW9ucycgOiAnT3B0aW9uczogZGF0YWJhc2UsIEFQSSwgZW52IHZhcnMnfTwvVGV4dD4KICAgICAgICA8L1ByZXNzYWJsZT4KICAgICAgICB7c2hvd09wdGlvbnMgPyAoCiAgICAgICAgICA8VmlldyBzdHlsZT17eyBtYXJnaW5Ub3A6IDQgfX0+CiAgICAgICAgICAgIDxQcmVzc2FibGUKICAgICAgICAgICAgICBvblByZXNzPXsoKSA9PiBzZXRQZW5kaW5nKHsgLi4ucGVuZGluZywgdXNlQnVpbHRpbkRiOiAhcGVuZGluZy51c2VCdWlsdGluRGIgfSl9CiAgICAgICAgICAgICAgc3R5bGU9e1tzaGFyZWQub3V0bGluZUJ1dHRvbiwgeyBtYXJnaW5Ub3A6IDEwLCBib3JkZXJDb2xvcjogcGVuZGluZy51c2VCdWlsdGluRGIgPyBjb2xvcnMucmVkIDogY29sb3JzLmJvcmRlciB9XX0KICAgICAgICAgICAgPgogICAgICAgICAgICAgIDxUZXh0IHN0eWxlPXtzaGFyZWQub3V0bGluZUJ1dHRvblRleHR9PgogICAgICAgICAgICAgICAge3BlbmRpbmcudXNlQnVpbHRpbkRiID8gJ+KckyBCdWlsdC1pbiBkYXRhYmFzZTogb24nIDogJ0J1aWx0LWluIGRhdGFiYXNlOiBvZmYnfQogICAgICAgICAgICAgIDwvVGV4dD4KICAgICAgICAgICAgPC9QcmVzc2FibGU+CiAgICAgICAgICAgIDxUZXh0IHN0eWxlPXtbc2hhcmVkLm11dGVkVGV4dCwgeyBtYXJnaW5Ub3A6IDYgfV19PgogICAgICAgICAgICAgIEEgYnVpbHQtaW4gZGF0YWJhc2UgY2Fubm90IGJlIGNvbWJpbmVkIHdpdGggeW91ciBvd24gREFUQUJBU0VfVVJMLgogICAgICAgICAgICA8L1RleHQ+CiAgICAgICAgICAgIDxGaWVsZAogICAgICAgICAgICAgIGxhYmVsPSJFeHRlcm5hbCBBUEkgVVJMIChvcHRpb25hbCkiCiAgICAgICAgICAgICAgdmFsdWU9e3BlbmRpbmcuYXBpVXJsfQogICAgICAgICAgICAgIG9uQ2hhbmdlVGV4dD17KHYpID0+IHNldFBlbmRpbmcoeyAuLi5wZW5kaW5nLCBhcGlVcmw6IHYgfSl9CiAgICAgICAgICAgICAgcGxhY2Vob2xkZXI9Imh0dHBzOi8vYXBpLmV4YW1wbGUuY29tIgogICAgICAgICAgICAgIGtleWJvYXJkVHlwZT0idXJsIgogICAgICAgICAgICAvPgogICAgICAgICAgICA8RmllbGQKICAgICAgICAgICAgICBsYWJlbD0iRW52aXJvbm1lbnQgdmFyaWFibGVzIChvcHRpb25hbCwgS0VZPXZhbHVlIHBlciBsaW5lKSIKICAgICAgICAgICAgICB2YWx1ZT17cGVuZGluZy5lbnZUZXh0fQogICAgICAgICAgICAgIG9uQ2hhbmdlVGV4dD17KHYpID0+IHNldFBlbmRpbmcoeyAuLi5wZW5kaW5nLCBlbnZUZXh0OiB2IH0pfQogICAgICAgICAgICAgIHBsYWNlaG9sZGVyPXsnQVBJX0tFWT08cmVkYWN0ZWQ+J30KICAgICAgICAgICAgICBtdWx0aWxpbmUKICAgICAgICAgICAgLz4KICAgICAgICAgIDwvVmlldz4KICAgICAgICApIDogbnVsbH0KICAgICAgICA8VmlldyBzdHlsZT17eyBmbGV4RGlyZWN0aW9uOiAncm93JywgZ2FwOiAxMCwgbWFyZ2luVG9wOiAxNiB9fT4KICAgICAgICAgIDxQcmVzc2FibGUKICAgICAgICAgICAgb25QcmVzcz17KCkgPT4gc3RhcnRCdWlsZChwZW5kaW5nKX0KICAgICAgICAgICAgZGlzYWJsZWQ9e2J1c3l9CiAgICAgICAgICAgIHN0eWxlPXtbc2hhcmVkLnByaW1hcnlCdXR0b24sIHsgZmxleDogMSwgb3BhY2l0eTogYnVzeSA/IDAuNiA6IDEgfV19CiAgICAgICAgICA+CiAgICAgICAgICAgIDxUZXh0IHN0eWxlPXtzaGFyZWQucHJpbWFyeUJ1dHRvblRleHR9PntidXN5ID8gJ1N0YXJ0aW5n4oCmJyA6ICdCdWlsZCBpdCd9PC9UZXh0PgogICAgICAgICAgPC9QcmVzc2FibGU+CiAgICAgICAgICA8UHJlc3NhYmxlCiAgICAgICAgICAgIG9uUHJlc3M9eygpID0+IHsKICAgICAgICAgICAgICBzZXRJbnB1dChwZW5kaW5nLnByb21wdCk7CiAgICAgICAgICAgICAgc2V0TWVzc2FnZXMoKHByZXYpID0+IHByZXYuZmlsdGVyKChtKSA9PiBtLmlkICE9PSBtc2cuaWQpKTsKICAgICAgICAgICAgICBzZXRQZW5kaW5nKG51bGwpOwogICAgICAgICAgICAgIHNldFBlbmRpbmdNc2dJZChudWxsKTsKICAgICAgICAgICAgICBzZXRTaG93T3B0aW9ucyhmYWxzZSk7CiAgICAgICAgICAgIH19CiAgICAgICAgICAgIGRpc2FibGVkPXtidXN5fQogICAgICAgICAgICBzdHlsZT17W3NoYXJlZC5vdXRsaW5lQnV0dG9uLCB7IGFsaWduU2VsZjogJ2NlbnRlcicgfV19CiAgICAgICAgICA+CiAgICAgICAgICAgIDxUZXh0IHN0eWxlPXtzaGFyZWQub3V0bGluZUJ1dHRvblRleHR9PkNoYW5nZSBpdDwvVGV4dD4KICAgICAgICAgIDwvUHJlc3NhYmxlPgogICAgICAgIDwvVmlldz4KICAgICAgICA8VGV4dCBzdHlsZT17W3NoYXJlZC5tdXRlZFRleHQsIHsgbWFyZ2luVG9wOiA4IH1dfT4KICAgICAgICAgIE5lZWRzIGFuIGFjdGl2ZSBzdWJzY3JpcHRpb24gYW5kIGEgY29ubmVjdGVkIEdpdEh1YiBhY2NvdW50IOKAlCB0aGUgc2VydmVyIGFuc3dlcnMgNDAyIC8KICAgICAgICAgIDQwOSBvdGhlcndpc2UsIGFuZCBJIHdpbGwgc2hvdyB5b3UgZXhhY3RseSB3aGF0IGl0IHNheXMuCiAgICAgICAgPC9UZXh0PgogICAgICA8L1ZpZXc+CiAgICApOwogIH0KCiAgZnVuY3Rpb24gcmVuZGVyTWVzc2FnZSh7IGl0ZW0gfTogeyBpdGVtOiBDaGF0TWVzc2FnZSB9KSB7CiAgICBjb25zdCBtaW5lID0gaXRlbS5yb2xlID09PSAndXNlcic7CiAgICByZXR1cm4gKAogICAgICA8VmlldyBzdHlsZT17eyBtYXJnaW5Cb3R0b206IDEyLCBhbGlnbkl0ZW1zOiBtaW5lID8gJ2ZsZXgtZW5kJyA6ICdmbGV4LXN0YXJ0JyB9fT4KICAgICAgICA8VmlldwogICAgICAgICAgc3R5bGU9e3sKICAgICAgICAgICAgbWF4V2lkdGg6ICc4OCUnLAogICAgICAgICAgICBiYWNrZ3JvdW5kQ29sb3I6IG1pbmUgPyBjb2xvcnMucmVkIDogY29sb3JzLnN1cmZhY2UsCiAgICAgICAgICAgIGJvcmRlckNvbG9yOiBjb2xvcnMuYm9yZGVyLAogICAgICAgICAgICBib3JkZXJXaWR0aDogMSwKICAgICAgICAgICAgYm9yZGVyUmFkaXVzOiAxNCwKICAgICAgICAgICAgYm9yZGVyQm90dG9tUmlnaHRSYWRpdXM6IG1pbmUgPyA0IDogMTQsCiAgICAgICAgICAgIGJvcmRlckJvdHRvbUxlZnRSYWRpdXM6IG1pbmUgPyAxNCA6IDQsCiAgICAgICAgICAgIHBhZGRpbmc6IDEyLAogICAgICAgICAgfX0KICAgICAgICA+CiAgICAgICAgICA8VGV4dCBzdHlsZT17eyBjb2xvcjogbWluZSA/ICcjRkZGRkZGJyA6IGNvbG9ycy50ZXh0LCBmb250U2l6ZTogMTUsIGxpbmVIZWlnaHQ6IDIxIH19PgogICAgICAgICAgICB7aXRlbS50ZXh0fQogICAgICAgICAgPC9UZXh0PgogICAgICAgIDwvVmlldz4KICAgICAgICB7aXRlbS5raW5kID09PSAnY29uZmlybScgPyByZW5kZXJDb25maXJtQ2FyZChpdGVtKSA6IG51bGx9CiAgICAgICAge2l0ZW0ua2luZCA9PT0gJ2J1aWxkJyAmJiBpdGVtLmJ1aWxkSWQgPyByZW5kZXJCdWlsZENhcmQoaXRlbS5idWlsZElkKSA6IG51bGx9CiAgICAgIDwvVmlldz4KICAgICk7CiAgfQoKICByZXR1cm4gKAogICAgPFZpZXcgc3R5bGU9e1tzaGFyZWQuc2NyZWVuLCB7IGZsZXg6IDEgfV19PgogICAgICA8VmlldyBzdHlsZT17eyBwYWRkaW5nOiAxNiwgcGFkZGluZ0JvdHRvbTogMCB9fT4KICAgICAgICA8VmlldyBzdHlsZT17eyBmbGV4RGlyZWN0aW9uOiAncm93JywgYWxpZ25JdGVtczogJ2NlbnRlcicgfX0+CiAgICAgICAgICA8VGV4dCBzdHlsZT17W3NoYXJlZC5oZWFkaW5nLCB7IGZsZXg6IDEgfV19PkFnZW50IEJlcmE8L1RleHQ+CiAgICAgICAgICA8UHJlc3NhYmxlIG9uUHJlc3M9e2NsZWFyQ2hhdH0gc3R5bGU9e3NoYXJlZC5vdXRsaW5lQnV0dG9ufT4KICAgICAgICAgICAgPFRleHQgc3R5bGU9e3NoYXJlZC5vdXRsaW5lQnV0dG9uVGV4dH0+Q2xlYXIgY2hhdDwvVGV4dD4KICAgICAgICAgIDwvUHJlc3NhYmxlPgogICAgICAgIDwvVmlldz4KICAgICAgICA8VGV4dCBzdHlsZT17c2hhcmVkLnN1YmhlYWRpbmd9PgogICAgICAgICAgVGFsayB0byBBZ2VudCBCZXJhIGxpa2UgQmVyYSBBSSDigJQgZGVzY3JpYmUgYSB3ZWJzaXRlIGFuZCBpdCBidWlsZHMsIHRlc3RzIGFuZCBkZXBsb3lzCiAgICAgICAgICBpdCwgcmVwb3J0aW5nIGVhY2ggc3RlcCBob25lc3RseS4KICAgICAgICA8L1RleHQ+CiAgICAgICAge2xvYWRFcnJvciA/ICgKICAgICAgICAgIDxWaWV3IHN0eWxlPXtbc2hhcmVkLmNhcmQsIHsgbWFyZ2luVG9wOiAxMiwgYm9yZGVyQ29sb3I6IGNvbG9ycy5yZWQgfV19PgogICAgICAgICAgICA8VGV4dCBzdHlsZT17c2hhcmVkLmVycm9yVGV4dH0+e2xvYWRFcnJvcn08L1RleHQ+CiAgICAgICAgICA8L1ZpZXc+CiAgICAgICAgKSA6IG51bGx9CiAgICAgIDwvVmlldz4KCiAgICAgIDxGbGF0TGlzdAogICAgICAgIHJlZj17bGlzdFJlZn0KICAgICAgICBkYXRhPXttZXNzYWdlc30KICAgICAgICBrZXlFeHRyYWN0b3I9eyhtKSA9PiBtLmlkfQogICAgICAgIHJlbmRlckl0ZW09e3JlbmRlck1lc3NhZ2V9CiAgICAgICAgY29udGVudENvbnRhaW5lclN0eWxlPXt7IHBhZGRpbmc6IDE2LCBwYWRkaW5nQm90dG9tOiA4IH19CiAgICAgICAgTGlzdEVtcHR5Q29tcG9uZW50PXsKICAgICAgICAgICFoaXN0b3J5UmVhZHkgPyA8QWN0aXZpdHlJbmRpY2F0b3IgY29sb3I9e2NvbG9ycy5yZWR9IHN0eWxlPXt7IG1hcmdpblRvcDogNDAgfX0gLz4gOiBudWxsCiAgICAgICAgfQogICAgICAvPgoKICAgICAgPFNjcm9sbFZpZXcgaG9yaXpvbnRhbCBzaG93c0hvcml6b250YWxTY3JvbGxJbmRpY2F0b3I9e2ZhbHNlfSBzdHlsZT17eyBtYXhIZWlnaHQ6IDQ0IH19IGNvbnRlbnRDb250YWluZXJTdHlsZT17eyBwYWRkaW5nSG9yaXpvbnRhbDogMTYsIGdhcDogOCwgYWxpZ25JdGVtczogJ2NlbnRlcicgfX0+CiAgICAgICAge1FVSUNLX1BST01QVFMubWFwKChxKSA9PiAoCiAgICAgICAgICA8UHJlc3NhYmxlCiAgICAgICAgICAgIGtleT17cS5sYWJlbH0KICAgICAgICAgICAgb25QcmVzcz17KCkgPT4gc2VuZChxLnByb21wdCl9CiAgICAgICAgICAgIGRpc2FibGVkPXtidXN5fQogICAgICAgICAgICBzdHlsZT17W3NoYXJlZC5vdXRsaW5lQnV0dG9uLCB7IG9wYWNpdHk6IGJ1c3kgPyAwLjYgOiAxIH1dfQogICAgICAgICAgPgogICAgICAgICAgICA8VGV4dCBzdHlsZT17c2hhcmVkLm91dGxpbmVCdXR0b25UZXh0fT57cS5sYWJlbH08L1RleHQ+CiAgICAgICAgICA8L1ByZXNzYWJsZT4KICAgICAgICApKX0KICAgICAgPC9TY3JvbGxWaWV3PgoKICAgICAgPFZpZXcgc3R5bGU9e3sgZmxleERpcmVjdGlvbjogJ3JvdycsIGdhcDogOCwgcGFkZGluZzogMTIsIHBhZGRpbmdCb3R0b206IDE2LCBhbGlnbkl0ZW1zOiAnZmxleC1lbmQnIH19PgogICAgICAgIDxUZXh0SW5wdXQKICAgICAgICAgIHN0eWxlPXtbc2hhcmVkLmlucHV0LCB7IGZsZXg6IDEsIG1pbkhlaWdodDogNDgsIG1heEhlaWdodDogMTIwIH1dfQogICAgICAgICAgdmFsdWU9e2lucHV0fQogICAgICAgICAgb25DaGFuZ2VUZXh0PXtzZXRJbnB1dH0KICAgICAgICAgIHBsYWNlaG9sZGVyPSJEZXNjcmliZSBhIHdlYnNpdGUsIG9yIHRlbGwgbWUgd2hhdCB0byBjaGFuZ2XigKYiCiAgICAgICAgICBwbGFjZWhvbGRlclRleHRDb2xvcj17Y29sb3JzLmZhaW50fQogICAgICAgICAgbXVsdGlsaW5lCiAgICAgICAgLz4KICAgICAgICA8UHJlc3NhYmxlCiAgICAgICAgICBvblByZXNzPXsoKSA9PiBzZW5kKGlucHV0KX0KICAgICAgICAgIGRpc2FibGVkPXtidXN5IHx8ICFpbnB1dC50cmltKCl9CiAgICAgICAgICBzdHlsZT17W3NoYXJlZC5wcmltYXJ5QnV0dG9uLCB7IHBhZGRpbmdIb3Jpem9udGFsOiAyMCwgb3BhY2l0eTogYnVzeSB8fCAhaW5wdXQudHJpbSgpID8gMC42IDogMSB9XX0KICAgICAgICA+CiAgICAgICAgICA8VGV4dCBzdHlsZT17c2hhcmVkLnByaW1hcnlCdXR0b25UZXh0fT5TZW5kPC9UZXh0PgogICAgICAgIDwvUHJlc3NhYmxlPgogICAgICA8L1ZpZXc+CiAgICA8L1ZpZXc+CiAgKTsKfQo=
+import { useFocusEffect, useRouter } from 'expo-router';
+import * as Linking from 'expo-linking';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Field } from '../../src/components/kit';
+import { shared } from '../../src/components/styles';
+import { StatusBadge } from '../../src/components/StatusBadge';
+import {
+  AGENT_BUILD_IN_FLIGHT,
+  ApiError,
+  parseEnvText,
+  type AgentBuild,
+} from '../../src/lib/api';
+import {
+  AGENT_GREETING,
+  AGENT_HELP_TEXT,
+  QUICK_PROMPTS,
+  detectIntent,
+  newMessage,
+  statusNarration,
+  trimMessages,
+  type ChatMessage,
+} from '../../src/lib/agentChat';
+import { loadChatHistory, saveChatHistory, clearChatHistory } from '../../src/lib/storage';
+import { colors } from '../../src/lib/theme';
+import { useSession } from '../../src/state/session';
+
+interface PendingBuild {
+  prompt: string;
+  useBuiltinDb: boolean;
+  apiUrl: string;
+  envText: string;
+}
+
+const IN_FLIGHT = AGENT_BUILD_IN_FLIGHT as readonly string[];
+
+/**
+ * Agent Bera, as a chat — the way Bera AI works on WhatsApp.
+ *
+ * The user talks in plain language (English, Kiswahili or Sheng — the
+ * prompt goes to the server exactly as written). Before anything is
+ * built, the chat shows a confirmation card and only "Build it" calls
+ * POST /agent-bera/builds; the server itself has no plan-approval step,
+ * so the confirmation happens here, before the call. While a build
+ * runs, this tab polls the builds list every 5s and narrates each
+ * status change (planning → generating → testing → publishing →
+ * deploying → verifying → live/failed), exactly as the server reports
+ * it — never claiming success early. A follow-up message on a live app
+ * is sent as an edit; a failed build offers Retry; errors are shown
+ * verbatim with the fix path. Chat history is stored only on this
+ * phone, per host, newest 60 messages.
+ *
+ * Honest limits: no log streaming endpoint exists — polling is the
+ * mechanism. No natural-language endpoint exists — intent routing here
+ * is simple keyword rules (see agentChat.ts), the server gets the raw
+ * prompt. Build cards show Deploy/Redeploy/Retry and the live URL from
+ * the server, nothing invented.
+ */
+export default function AgentBeraScreen() {
+  const router = useRouter();
+  const { client, apiKey, hostId } = useSession();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [builds, setBuilds] = useState<AgentBuild[]>([]);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<PendingBuild | null>(null);
+  const [pendingMsgId, setPendingMsgId] = useState<string | null>(null);
+  const [showOptions, setShowOptions] = useState(false);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const prevStatusRef = useRef<Record<number, string>>({});
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
+
+  const buildsById = useCallback(
+    (id: number) => builds.find((b) => b.id === id) ?? null,
+    [builds],
+  );
+
+  /** Latest build this chat is talking about (most recent build card). */
+  const latestChatBuild = useCallback((): AgentBuild | null => {
+    for (let i = messagesRef.current.length - 1; i >= 0; i--) {
+      const m = messagesRef.current[i];
+      if (m.buildId) {
+        const b = buildsById(m.buildId);
+        if (b) return b;
+      }
+    }
+    return null;
+  }, [buildsById]);
+
+  const append = useCallback((msg: ChatMessage) => {
+    setMessages((prev) => trimMessages([...prev, msg]));
+  }, []);
+
+  // ---- Load: chat history + builds ----
+  useEffect(() => {
+    (async () => {
+      const saved = await loadChatHistory(hostId);
+      if (saved.length > 0) {
+        setMessages(saved);
+      } else {
+        setMessages([newMessage('agent', AGENT_GREETING, { kind: 'info' })]);
+      }
+      setHistoryReady(true);
+    })();
+  }, [hostId]);
+
+  useEffect(() => {
+    if (historyReady) void saveChatHistory(hostId, messages);
+  }, [messages, historyReady, hostId]);
+
+  const loadBuilds = useCallback(async () => {
+    if (!apiKey) return;
+    try {
+      const list = await client.listAgentBuilds();
+      setBuilds(list);
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(e instanceof ApiError ? e.message : 'Could not load Agent Bera builds.');
+    }
+  }, [client, apiKey]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadBuilds();
+    }, [loadBuilds]),
+  );
+
+  // ---- Poll while any build is in flight; narrate status changes ----
+  useEffect(() => {
+    if (!builds.some((b) => IN_FLIGHT.includes(b.status))) return;
+    const t = setInterval(() => {
+      void loadBuilds();
+    }, 5000);
+    return () => clearInterval(t);
+  }, [builds, loadBuilds]);
+
+  useEffect(() => {
+    for (const b of builds) {
+      const prev = prevStatusRef.current[b.id];
+      if (prev === undefined) {
+        prevStatusRef.current[b.id] = b.status;
+        continue;
+      }
+      if (prev === b.status) continue;
+      prevStatusRef.current[b.id] = b.status;
+      const inChat = messagesRef.current.some((m) => m.buildId === b.id);
+      if (!inChat) continue;
+      if (b.status === 'live') {
+        append(
+          newMessage(
+            'agent',
+            `It's live — ${b.name} is up at ${b.publicUrl ?? 'the link below'}. Open it from the card, or tell me what to change and I'll edit it.`,
+            { buildId: b.id, kind: 'build' },
+          ),
+        );
+      } else if (b.status === 'failed') {
+        append(
+          newMessage(
+            'agent',
+            `The build failed.${b.error ? ` The server said: ${b.error}` : ''} You can retry it from the card, or tell me what to change.`,
+            { buildId: b.id, kind: 'build' },
+          ),
+        );
+      } else if (IN_FLIGHT.includes(b.status)) {
+        append(newMessage('agent', `${b.name}: ${statusNarration(b.status)}`, { buildId: b.id }));
+      }
+    }
+  }, [builds, append]);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      listRef.current?.scrollToEnd({ animated: true });
+    }
+  }, [messages.length]);
+
+  // ---- Fix paths for the errors the server actually returns ----
+  function fixPath(e: ApiError): string {
+    if (e.status === 402) {
+      return ' Fix: an active subscription is needed — subscribe from More → Payments, then try again.';
+    }
+    if (e.status === 409 && e.message.includes('GitHub')) {
+      return ' Fix: connect GitHub from More → GitHub, then try again.';
+    }
+    return '';
+  }
+
+  async function startBuild(p: PendingBuild) {
+    const { env, errors } = parseEnvText(p.envText);
+    if (errors.length > 0) {
+      append(newMessage('agent', `I couldn't use those environment variables:\n${errors.join('\n')}`));
+      return;
+    }
+    setBusy(true);
+    try {
+      const b = await client.createAgentBuild({
+        prompt: p.prompt.trim(),
+        envVars: Object.keys(env).length > 0 ? env : undefined,
+        useBuiltinDb: p.useBuiltinDb,
+        apiUrl: p.apiUrl.trim() || undefined,
+      });
+      prevStatusRef.current[b.id] = b.status;
+      if (pendingMsgId) {
+        setMessages((prev) => prev.filter((m) => m.id !== pendingMsgId));
+        setPendingMsgId(null);
+      }
+      setPending(null);
+      setShowOptions(false);
+      append(
+        newMessage('agent', `Building ${b.name} — I'll report each step here.`, {
+          buildId: b.id,
+          kind: 'build',
+        }),
+      );
+      setBuilds((prev) => [b, ...prev]);
+    } catch (e) {
+      append(
+        newMessage(
+          'agent',
+          e instanceof ApiError ? `I couldn't start the build: ${e.message}${fixPath(e)}` : 'I couldn\'t start the build.',
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendEdit(build: AgentBuild, instruction: string) {
+    setBusy(true);
+    try {
+      const edit = await client.editAgentBuild(build.id, instruction);
+      prevStatusRef.current[edit.id] = edit.status;
+      append(
+        newMessage('agent', `Editing ${build.name} — ${instruction}`, {
+          buildId: edit.id,
+          kind: 'build',
+        }),
+      );
+      setBuilds((prev) => [edit, ...prev]);
+    } catch (e) {
+      append(
+        newMessage(
+          'agent',
+          e instanceof ApiError ? `I couldn't start the edit: ${e.message}${fixPath(e)}` : 'I couldn\'t start the edit.',
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || busy) return;
+    setInput('');
+    append(newMessage('user', trimmed));
+    const latest = latestChatBuild();
+    const inFlight = !!latest && IN_FLIGHT.includes(latest.status);
+    const intent = detectIntent(trimmed, { latestBuild: latest, latestInFlight: inFlight });
+
+    if (intent === 'help') {
+      append(newMessage('agent', AGENT_HELP_TEXT, { kind: 'info' }));
+      return;
+    }
+    if (intent === 'status') {
+      const b = latest!;
+      append(
+        newMessage(
+          'agent',
+          `${b.name} is ${b.status}.${b.status === 'live' && b.publicUrl ? ` Live at ${b.publicUrl}.` : ''}${b.error ? ` Last error: ${b.error}` : ''}`,
+          { buildId: b.id, kind: 'build' },
+        ),
+      );
+      return;
+    }
+    if (intent === 'edit') {
+      const b = latest!;
+      if (inFlight) {
+        append(
+          newMessage('agent', `${b.name} is still ${b.status} — let it finish first, then tell me what to change.`),
+        );
+        return;
+      }
+      await sendEdit(b, trimmed);
+      return;
+    }
+    // New build: needs a sentence, then a confirmation card — nothing is
+    // sent to the server until the user taps "Build it".
+    if (trimmed.length < 8) {
+      append(
+        newMessage('agent', 'Tell me a bit more — a sentence or two about the website you want, so I build the right thing.'),
+      );
+      return;
+    }
+    if (pending) {
+      append(newMessage('agent', 'You already have a build waiting for confirmation above — tap "Build it" or "Change it" first.'));
+      return;
+    }
+    const p: PendingBuild = { prompt: trimmed, useBuiltinDb: false, apiUrl: '', envText: '' };
+    setPending(p);
+    const msg = newMessage(
+      'agent',
+      `Here's what I'll build:\n${trimmed}\n\nBuilt-in database: off. No extra environment variables. Check it, change the options below if you need them, then tap "Build it".`,
+      { kind: 'confirm' },
+    );
+    setPendingMsgId(msg.id);
+    append(msg);
+  }
+
+  async function runBuildAction(label: string, build: AgentBuild, fn: () => Promise<AgentBuild>) {
+    setBusy(true);
+    try {
+      const updated = await fn();
+      prevStatusRef.current[updated.id] = updated.status;
+      setBuilds((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      append(newMessage('agent', `${label} started for ${updated.name} — status is now ${updated.status}.`, { buildId: updated.id, kind: 'build' }));
+    } catch (e) {
+      append(
+        newMessage('agent', e instanceof ApiError ? `${label} failed: ${e.message}${fixPath(e)}` : `${label} failed.`),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function confirmRedeploy(build: AgentBuild) {
+    Alert.alert(
+      'Redeploy this app?',
+      'The existing deployment is re-cloned from its repository as it stands now. No new repository or deployment is created.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Redeploy', onPress: () => runBuildAction('Redeploy', build, () => client.redeployAgentBuild(build.id)) },
+      ],
+    );
+  }
+
+  async function clearChat() {
+    await clearChatHistory(hostId);
+    setMessages([newMessage('agent', AGENT_GREETING, { kind: 'info' })]);
+    setPending(null);
+    setPendingMsgId(null);
+  }
+
+  function renderBuildCard(buildId: number) {
+    const b = buildsById(buildId);
+    if (!b) return null;
+    const inFlight = IN_FLIGHT.includes(b.status);
+    const canRetry = b.status === 'failed' && !b.repoUrl;
+    return (
+      <View style={[shared.card, { marginTop: 8 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700', flex: 1 }} numberOfLines={1}>
+            {b.name}
+          </Text>
+          <StatusBadge status={b.status} />
+        </View>
+        {b.plan ? (
+          <Text style={[shared.mutedText, { marginTop: 6 }]} numberOfLines={3}>
+            {b.plan}
+          </Text>
+        ) : null}
+        {b.publicUrl ? (
+          <Text style={[shared.mutedText, { marginTop: 4 }]} numberOfLines={1}>
+            {b.publicUrl}
+          </Text>
+        ) : null}
+        {b.error ? (
+          <Text style={[shared.errorText, { marginTop: 4 }]}>{b.error}</Text>
+        ) : null}
+        {inFlight ? (
+          <Text style={[shared.mutedText, { marginTop: 6 }]}>Building — this chat updates every 5 seconds.</Text>
+        ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          {b.publicUrl ? (
+            <Pressable onPress={() => Linking.openURL(b.publicUrl!)} style={shared.outlineButton}>
+              <Text style={shared.outlineButtonText}>Open live site</Text>
+            </Pressable>
+          ) : null}
+          <Pressable onPress={() => router.push(`/agent-bera/${b.id}`)} style={shared.outlineButton}>
+            <Text style={shared.outlineButtonText}>Details & log</Text>
+          </Pressable>
+          {b.webDeploymentId ? (
+            <Pressable onPress={() => confirmRedeploy(b)} disabled={busy} style={shared.outlineButton}>
+              <Text style={shared.outlineButtonText}>Redeploy</Text>
+            </Pressable>
+          ) : null}
+          {canRetry ? (
+            <Pressable
+              onPress={() => runBuildAction('Retry', b, () => client.retryAgentBuild(b.id))}
+              disabled={busy}
+              style={shared.outlineButton}
+            >
+              <Text style={shared.outlineButtonText}>Retry</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  function renderConfirmCard(msg: ChatMessage) {
+    if (!pending) return null;
+    return (
+      <View style={[shared.card, { marginTop: 8, borderColor: colors.red }]}>
+        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>Confirm this build</Text>
+        <Text style={[shared.mutedText, { marginTop: 6 }]}>{pending.prompt}</Text>
+        <Pressable
+          onPress={() => setShowOptions((v) => !v)}
+          style={[shared.outlineButton, { marginTop: 12, alignSelf: 'flex-start' }]}
+        >
+          <Text style={shared.outlineButtonText}>{showOptions ? 'Hide options' : 'Options: database, API, env vars'}</Text>
+        </Pressable>
+        {showOptions ? (
+          <View style={{ marginTop: 4 }}>
+            <Pressable
+              onPress={() => setPending({ ...pending, useBuiltinDb: !pending.useBuiltinDb })}
+              style={[shared.outlineButton, { marginTop: 10, borderColor: pending.useBuiltinDb ? colors.red : colors.border }]}
+            >
+              <Text style={shared.outlineButtonText}>
+                {pending.useBuiltinDb ? '✓ Built-in database: on' : 'Built-in database: off'}
+              </Text>
+            </Pressable>
+            <Text style={[shared.mutedText, { marginTop: 6 }]}>
+              A built-in database cannot be combined with your own DATABASE_URL.
+            </Text>
+            <Field
+              label="External API URL (optional)"
+              value={pending.apiUrl}
+              onChangeText={(v) => setPending({ ...pending, apiUrl: v })}
+              placeholder="https://api.example.com"
+              keyboardType="url"
+            />
+            <Field
+              label="Environment variables (optional, KEY=value per line)"
+              value={pending.envText}
+              onChangeText={(v) => setPending({ ...pending, envText: v })}
+              placeholder={'API_KEY=<redacted>'}
+              multiline
+            />
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+          <Pressable
+            onPress={() => startBuild(pending)}
+            disabled={busy}
+            style={[shared.primaryButton, { flex: 1, opacity: busy ? 0.6 : 1 }]}
+          >
+            <Text style={shared.primaryButtonText}>{busy ? 'Starting…' : 'Build it'}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              setInput(pending.prompt);
+              setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+              setPending(null);
+              setPendingMsgId(null);
+              setShowOptions(false);
+            }}
+            disabled={busy}
+            style={[shared.outlineButton, { alignSelf: 'center' }]}
+          >
+            <Text style={shared.outlineButtonText}>Change it</Text>
+          </Pressable>
+        </View>
+        <Text style={[shared.mutedText, { marginTop: 8 }]}>
+          Needs an active subscription and a connected GitHub account — the server answers 402 /
+          409 otherwise, and I will show you exactly what it says.
+        </Text>
+      </View>
+    );
+  }
+
+  function renderMessage({ item }: { item: ChatMessage }) {
+    const mine = item.role === 'user';
+    return (
+      <View style={{ marginBottom: 12, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+        <View
+          style={{
+            maxWidth: '88%',
+            backgroundColor: mine ? colors.red : colors.surface,
+            borderColor: colors.border,
+            borderWidth: 1,
+            borderRadius: 14,
+            borderBottomRightRadius: mine ? 4 : 14,
+            borderBottomLeftRadius: mine ? 14 : 4,
+            padding: 12,
+          }}
+        >
+          <Text style={{ color: mine ? '#FFFFFF' : colors.text, fontSize: 15, lineHeight: 21 }}>
+            {item.text}
+          </Text>
+        </View>
+        {item.kind === 'confirm' ? renderConfirmCard(item) : null}
+        {item.kind === 'build' && item.buildId ? renderBuildCard(item.buildId) : null}
+      </View>
+    );
+  }
+
+  return (
+    <View style={[shared.screen, { flex: 1 }]}>
+      <View style={{ padding: 16, paddingBottom: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={[shared.heading, { flex: 1 }]}>Agent Bera</Text>
+          <Pressable onPress={clearChat} style={shared.outlineButton}>
+            <Text style={shared.outlineButtonText}>Clear chat</Text>
+          </Pressable>
+        </View>
+        <Text style={shared.subheading}>
+          Talk to Agent Bera like Bera AI — describe a website and it builds, tests and deploys
+          it, reporting each step honestly.
+        </Text>
+        {loadError ? (
+          <View style={[shared.card, { marginTop: 12, borderColor: colors.red }]}>
+            <Text style={shared.errorText}>{loadError}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <FlatList
+        ref={listRef}
+        data={messages}
+        keyExtractor={(m) => m.id}
+        renderItem={renderMessage}
+        contentContainerStyle={{ padding: 16, paddingBottom: 8 }}
+        ListEmptyComponent={
+          !historyReady ? <ActivityIndicator color={colors.red} style={{ marginTop: 40 }} /> : null
+        }
+      />
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 44 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, alignItems: 'center' }}>
+        {QUICK_PROMPTS.map((q) => (
+          <Pressable
+            key={q.label}
+            onPress={() => send(q.prompt)}
+            disabled={busy}
+            style={[shared.outlineButton, { opacity: busy ? 0.6 : 1 }]}
+          >
+            <Text style={shared.outlineButtonText}>{q.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: 16, alignItems: 'flex-end' }}>
+        <TextInput
+          style={[shared.input, { flex: 1, minHeight: 48, maxHeight: 120 }]}
+          value={input}
+          onChangeText={setInput}
+          placeholder="Describe a website, or tell me what to change…"
+          placeholderTextColor={colors.faint}
+          multiline
+        />
+        <Pressable
+          onPress={() => send(input)}
+          disabled={busy || !input.trim()}
+          style={[shared.primaryButton, { paddingHorizontal: 20, opacity: busy || !input.trim() ? 0.6 : 1 }]}
+        >
+          <Text style={shared.primaryButtonText}>Send</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}

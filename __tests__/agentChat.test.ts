@@ -1,1 +1,129 @@
-aW1wb3J0IHsgZGVzY3JpYmUsIGV4cGVjdCwgaXQgfSBmcm9tICd2aXRlc3QnOwppbXBvcnQgewogIEFHRU5UX0NIQVRfTUFYX01FU1NBR0VTLAogIEFHRU5UX0hFTFBfVEVYVCwKICBRVUlDS19QUk9NUFRTLAogIGRldGVjdEludGVudCwKICBuZXdNZXNzYWdlLAogIHBhcnNlQ2hhdE1lc3NhZ2VzLAogIHN0YXR1c05hcnJhdGlvbiwKICB0cmltTWVzc2FnZXMsCn0gZnJvbSAnLi4vc3JjL2xpYi9hZ2VudENoYXQnOwppbXBvcnQgeyBwYXJzZUFnZW50QnVpbGQsIHBhcnNlQWdlbnRUZXN0UmVwb3J0IH0gZnJvbSAnLi4vc3JjL2xpYi9hcGknOwoKZnVuY3Rpb24gZmFrZUJ1aWxkKG92ZXJyaWRlczogUmVjb3JkPHN0cmluZywgdW5rbm93bj4gPSB7fSkgewogIHJldHVybiBwYXJzZUFnZW50QnVpbGQoewogICAgaWQ6IDEsCiAgICBwcm9tcHQ6ICdBIGJha2VyeSBsYW5kaW5nIHBhZ2UnLAogICAgbmFtZTogJ0Jha2VyeScsCiAgICBzdGF0dXM6ICdsaXZlJywKICAgIGVycm9yOiBudWxsLAogICAgcGxhbjogbnVsbCwKICAgIGVudlZhcktleXM6IFtdLAogICAgdGVzdFJlc3VsdHM6IG51bGwsCiAgICBsaXZlQ2hlY2s6IG51bGwsCiAgICBidWlsZExvZzogbnVsbCwKICAgIHBhcmVudElkOiBudWxsLAogICAgYnVpbHRpbkRiOiBmYWxzZSwKICAgIGFwaVVybDogbnVsbCwKICAgIHJlcG9Vcmw6ICdodHRwczovL2dpdGh1Yi5jb20veC9iYWtlcnknLAogICAgcmVwb0Z1bGxOYW1lOiAneC9iYWtlcnknLAogICAgd2ViRGVwbG95bWVudElkOiA5LAogICAgZGVwbG95bWVudFN0YXR1czogJ3J1bm5pbmcnLAogICAgcHVibGljVXJsOiAnaHR0cHM6Ly9iZXJhaG9zdC1mYmVpcXRqNy5tYW51cy5zcGFjZS93ZWIvYmFrZXJ5JywKICAgIGNyZWF0ZWRBdDogJzIwMjYtMTItMTFUMDA6MDA6MDAuMDAwWicsCiAgICB1cGRhdGVkQXQ6IG51bGwsCiAgICAuLi5vdmVycmlkZXMsCiAgfSkhOwp9CgpkZXNjcmliZSgnc3RhdHVzTmFycmF0aW9uJywgKCkgPT4gewogIGl0KCduYXJyYXRlcyBldmVyeSBzZXJ2ZXIgc3RhdHVzIGluIHBsYWluIGxhbmd1YWdlJywgKCkgPT4gewogICAgZXhwZWN0KHN0YXR1c05hcnJhdGlvbigncGxhbm5pbmcnKSkudG9Db250YWluKCdQbGFubmluZycpOwogICAgZXhwZWN0KHN0YXR1c05hcnJhdGlvbignZ2VuZXJhdGluZycpKS50b0NvbnRhaW4oJ0dlbmVyYXRpbmcnKTsKICAgIGV4cGVjdChzdGF0dXNOYXJyYXRpb24oJ3Rlc3RpbmcnKSkudG9Db250YWluKCdUZXN0aW5nJyk7CiAgICBleHBlY3Qoc3RhdHVzTmFycmF0aW9uKCdwdWJsaXNoaW5nJykpLnRvQ29udGFpbignUHVibGlzaGluZycpOwogICAgZXhwZWN0KHN0YXR1c05hcnJhdGlvbignZGVwbG95aW5nJykpLnRvQ29udGFpbignRGVwbG95aW5nJyk7CiAgICBleHBlY3Qoc3RhdHVzTmFycmF0aW9uKCd2ZXJpZnlpbmcnKSkudG9Db250YWluKCdWZXJpZnlpbmcnKTsKICAgIGV4cGVjdChzdGF0dXNOYXJyYXRpb24oJ2xpdmUnKSkudG9Db250YWluKCdsaXZlJyk7CiAgICBleHBlY3Qoc3RhdHVzTmFycmF0aW9uKCdmYWlsZWQnKSkudG9Db250YWluKCdmYWlsZWQnKTsKICB9KTsKICBpdCgnbmV2ZXIgaW52ZW50cyBhIG1lc3NhZ2UgZm9yIGFuIHVua25vd24gc3RhdHVzJywgKCkgPT4gewogICAgZXhwZWN0KHN0YXR1c05hcnJhdGlvbignd2VpcmQnKSkudG9CZSgnQnVpbGQgc3RhdHVzOiB3ZWlyZC4nKTsKICB9KTsKfSk7CgpkZXNjcmliZSgnZGV0ZWN0SW50ZW50JywgKCkgPT4gewogIGl0KCdyb3V0ZXMgZ3JlZXRpbmdzIGFuZCBoZWxwIHRvIGhlbHAnLCAoKSA9PiB7CiAgICBleHBlY3QoZGV0ZWN0SW50ZW50KCdoZWxsbycsIHt9KSkudG9CZSgnaGVscCcpOwogICAgZXhwZWN0KGRldGVjdEludGVudCgnd2hhdCBjYW4geW91IGRvPycsIHt9KSkudG9CZSgnaGVscCcpOwogICAgZXhwZWN0KGRldGVjdEludGVudCgnbmlhamUnLCB7fSkpLnRvQmUoJ2hlbHAnKTsKICB9KTsKICBpdCgncm91dGVzIGEgc3RhdHVzIHF1ZXN0aW9uIHRvIHN0YXR1cyB3aGVuIGEgYnVpbGQgZXhpc3RzJywgKCkgPT4gewogICAgY29uc3QgbGF0ZXN0ID0gZmFrZUJ1aWxkKHsgc3RhdHVzOiAnZ2VuZXJhdGluZycgfSk7CiAgICBleHBlY3QoZGV0ZWN0SW50ZW50KCdpcyBpdCBkb25lIHlldD8nLCB7IGxhdGVzdEJ1aWxkOiBsYXRlc3QgfSkpLnRvQmUoJ3N0YXR1cycpOwogICAgZXhwZWN0KGRldGVjdEludGVudCgnaG93IGZhciBpcyBteSBidWlsZD8nLCB7IGxhdGVzdEJ1aWxkOiBsYXRlc3QgfSkpLnRvQmUoJ3N0YXR1cycpOwogIH0pOwogIGl0KCdyb3V0ZXMgYSBmb2xsb3ctdXAgb24gYSBsaXZlIGFwcCB0byBlZGl0JywgKCkgPT4gewogICAgY29uc3QgbGF0ZXN0ID0gZmFrZUJ1aWxkKHsgc3RhdHVzOiAnbGl2ZScgfSk7CiAgICBleHBlY3QoZGV0ZWN0SW50ZW50KCdtYWtlIHRoZSBoZXJvIGJsdWUnLCB7IGxhdGVzdEJ1aWxkOiBsYXRlc3QgfSkpLnRvQmUoJ2VkaXQnKTsKICAgIGV4cGVjdChkZXRlY3RJbnRlbnQoJ2FkZCBhIGNvbnRhY3QgZm9ybScsIHsgbGF0ZXN0QnVpbGQ6IGxhdGVzdCB9KSkudG9CZSgnZWRpdCcpOwogIH0pOwogIGl0KCdkb2VzIG5vdCByb3V0ZSB0byBlZGl0IHdoaWxlIGEgYnVpbGQgaXMgc3RpbGwgcnVubmluZycsICgpID0+IHsKICAgIGNvbnN0IGxhdGVzdCA9IGZha2VCdWlsZCh7IHN0YXR1czogJ2dlbmVyYXRpbmcnIH0pOwogICAgZXhwZWN0KAogICAgICBkZXRlY3RJbnRlbnQoJ21ha2UgdGhlIGhlcm8gYmx1ZScsIHsgbGF0ZXN0QnVpbGQ6IGxhdGVzdCwgbGF0ZXN0SW5GbGlnaHQ6IHRydWUgfSksCiAgICApLnRvQmUoJ25ldy1idWlsZCcpOwogIH0pOwogIGl0KCdyb3V0ZXMgYW4gZXhwbGljaXQgbmV3IHJlcXVlc3QgdG8gYSBuZXcgYnVpbGQgZXZlbiB3aXRoIGEgbGl2ZSBhcHAnLCAoKSA9PiB7CiAgICBjb25zdCBsYXRlc3QgPSBmYWtlQnVpbGQoeyBzdGF0dXM6ICdsaXZlJyB9KTsKICAgIGV4cGVjdChkZXRlY3RJbnRlbnQoJ2J1aWxkIG1lIGEgcG9ydGZvbGlvIHNpdGUnLCB7IGxhdGVzdEJ1aWxkOiBsYXRlc3QgfSkpLnRvQmUoJ25ldy1idWlsZCcpOwogIH0pOwogIGl0KCdkZWZhdWx0cyB0byBhIG5ldyBidWlsZCB3aXRoIG5vIGNvbnRleHQnLCAoKSA9PiB7CiAgICBleHBlY3QoZGV0ZWN0SW50ZW50KCdhIGNoYW1hIHRyYWNrZXIgYXBwJywge30pKS50b0JlKCduZXctYnVpbGQnKTsKICB9KTsKfSk7CgpkZXNjcmliZSgnY2hhdCBoaXN0b3J5IGhlbHBlcnMnLCAoKSA9PiB7CiAgaXQoJ3RyaW1zIHRvIHRoZSBuZXdlc3QgbWVzc2FnZXMgb25seScsICgpID0+IHsKICAgIGNvbnN0IG1zZ3MgPSBBcnJheS5mcm9tKHsgbGVuZ3RoOiBBR0VOVF9DSEFUX01BWF9NRVNTQUdFUyArIDEwIH0sIChfLCBpKSA9PgogICAgICBuZXdNZXNzYWdlKCd1c2VyJywgYG0ke2l9YCksCiAgICApOwogICAgY29uc3QgdHJpbW1lZCA9IHRyaW1NZXNzYWdlcyhtc2dzKTsKICAgIGV4cGVjdCh0cmltbWVkKS50b0hhdmVMZW5ndGgoQUdFTlRfQ0hBVF9NQVhfTUVTU0FHRVMpOwogICAgZXhwZWN0KHRyaW1tZWRbMF0udGV4dCkudG9CZSgnbTEwJyk7CiAgfSk7CiAgaXQoJ3BhcnNlcyBzdG9yZWQgaGlzdG9yeSBkZWZlbnNpdmVseScsICgpID0+IHsKICAgIGV4cGVjdChwYXJzZUNoYXRNZXNzYWdlcyhudWxsKSkudG9FcXVhbChbXSk7CiAgICBleHBlY3QocGFyc2VDaGF0TWVzc2FnZXMoW3sgcm9sZTogJ3VzZXInLCB0ZXh0OiAnaGknIH1dKSkudG9IYXZlTGVuZ3RoKDEpOwogICAgZXhwZWN0KHBhcnNlQ2hhdE1lc3NhZ2VzKFt7IHJvbGU6ICdhZ2VudCcgfV0pKS50b0hhdmVMZW5ndGgoMCk7CiAgICBleHBlY3QocGFyc2VDaGF0TWVzc2FnZXMoJ2p1bmsnKSkudG9FcXVhbChbXSk7CiAgfSk7CiAgaXQoJ2tlZXBzIHF1aWNrIHByb21wdHMgc2hvcnQgYW5kIGJ1aWxkYWJsZScsICgpID0+IHsKICAgIGV4cGVjdChRVUlDS19QUk9NUFRTLmxlbmd0aCkudG9CZUdyZWF0ZXJUaGFuT3JFcXVhbCg0KTsKICAgIGZvciAoY29uc3QgcSBvZiBRVUlDS19QUk9NUFRTKSBleHBlY3QocS5wcm9tcHQubGVuZ3RoKS50b0JlR3JlYXRlclRoYW5PckVxdWFsKDgpOwogIH0pOwogIGl0KCdoZWxwIHRleHQgc3RhdGVzIHRoZSBob25lc3QgbGltaXRzJywgKCkgPT4gewogICAgZXhwZWN0KEFHRU5UX0hFTFBfVEVYVCkudG9Db250YWluKCduZXZlciBpbnZlbnQgYSBsaW5rJyk7CiAgfSk7Cn0pOwoKZGVzY3JpYmUoJ3BhcnNlQWdlbnRUZXN0UmVwb3J0JywgKCkgPT4gewogIGl0KCdwYXJzZXMgZW5kcG9pbnQgY2hlY2tzIHdpdGggcGFzcyBjb3VudHMnLCAoKSA9PiB7CiAgICBjb25zdCByID0gcGFyc2VBZ2VudFRlc3RSZXBvcnQoewogICAgICBvazogZmFsc2UsCiAgICAgIHJlc3VsdHM6IFsKICAgICAgICB7IG5hbWU6ICdHRVQgLycsIG9rOiB0cnVlLCBkZXRhaWw6ICcyMDAnIH0sCiAgICAgICAgeyBuYW1lOiAnUE9TVCAvYXBpL29yZGVycycsIG9rOiBmYWxzZSwgZGV0YWlsOiAnNTAwJyB9LAogICAgICBdLAogICAgICB0ZXN0ZWRBdDogJzIwMjYtMTItMTFUMDA6MDA6MDAuMDAwWicsCiAgICB9KTsKICAgIGV4cGVjdChyPy5vaykudG9CZShmYWxzZSk7CiAgICBleHBlY3Qocj8ucmVzdWx0cy5maWx0ZXIoKHgpID0+IHgub2spKS50b0hhdmVMZW5ndGgoMSk7CiAgICBleHBlY3Qocj8ucmVzdWx0c1sxXS5uYW1lKS50b0JlKCdQT1NUIC9hcGkvb3JkZXJzJyk7CiAgfSk7CiAgaXQoJ3JldHVybnMgbnVsbCBmb3IgYSBtaXNzaW5nIHJlcG9ydCcsICgpID0+IHsKICAgIGV4cGVjdChwYXJzZUFnZW50VGVzdFJlcG9ydChudWxsKSkudG9CZU51bGwoKTsKICAgIGV4cGVjdChwYXJzZUFnZW50VGVzdFJlcG9ydCh7IG9rOiB0cnVlIH0pKS50b0JlTnVsbCgpOwogIH0pOwp9KTsK
+import { describe, expect, it } from 'vitest';
+import {
+  AGENT_CHAT_MAX_MESSAGES,
+  AGENT_HELP_TEXT,
+  QUICK_PROMPTS,
+  detectIntent,
+  newMessage,
+  parseChatMessages,
+  statusNarration,
+  trimMessages,
+} from '../src/lib/agentChat';
+import { parseAgentBuild, parseAgentTestReport } from '../src/lib/api';
+
+function fakeBuild(overrides: Record<string, unknown> = {}) {
+  return parseAgentBuild({
+    id: 1,
+    prompt: 'A bakery landing page',
+    name: 'Bakery',
+    status: 'live',
+    error: null,
+    plan: null,
+    envVarKeys: [],
+    testResults: null,
+    liveCheck: null,
+    buildLog: null,
+    parentId: null,
+    builtinDb: false,
+    apiUrl: null,
+    repoUrl: 'https://github.com/x/bakery',
+    repoFullName: 'x/bakery',
+    webDeploymentId: 9,
+    deploymentStatus: 'running',
+    publicUrl: 'https://berahost-fbeiqtj7.manus.space/web/bakery',
+    createdAt: '2026-12-11T00:00:00.000Z',
+    updatedAt: null,
+    ...overrides,
+  })!;
+}
+
+describe('statusNarration', () => {
+  it('narrates every server status in plain language', () => {
+    expect(statusNarration('planning')).toContain('Planning');
+    expect(statusNarration('generating')).toContain('Generating');
+    expect(statusNarration('testing')).toContain('Testing');
+    expect(statusNarration('publishing')).toContain('Publishing');
+    expect(statusNarration('deploying')).toContain('Deploying');
+    expect(statusNarration('verifying')).toContain('Verifying');
+    expect(statusNarration('live')).toContain('live');
+    expect(statusNarration('failed')).toContain('failed');
+  });
+  it('never invents a message for an unknown status', () => {
+    expect(statusNarration('weird')).toBe('Build status: weird.');
+  });
+});
+
+describe('detectIntent', () => {
+  it('routes greetings and help to help', () => {
+    expect(detectIntent('hello', {})).toBe('help');
+    expect(detectIntent('what can you do?', {})).toBe('help');
+    expect(detectIntent('niaje', {})).toBe('help');
+  });
+  it('routes a status question to status when a build exists', () => {
+    const latest = fakeBuild({ status: 'generating' });
+    expect(detectIntent('is it done yet?', { latestBuild: latest })).toBe('status');
+    expect(detectIntent('how far is my build?', { latestBuild: latest })).toBe('status');
+  });
+  it('routes a follow-up on a live app to edit', () => {
+    const latest = fakeBuild({ status: 'live' });
+    expect(detectIntent('make the hero blue', { latestBuild: latest })).toBe('edit');
+    expect(detectIntent('add a contact form', { latestBuild: latest })).toBe('edit');
+  });
+  it('does not route to edit while a build is still running', () => {
+    const latest = fakeBuild({ status: 'generating' });
+    expect(
+      detectIntent('make the hero blue', { latestBuild: latest, latestInFlight: true }),
+    ).toBe('new-build');
+  });
+  it('routes an explicit new request to a new build even with a live app', () => {
+    const latest = fakeBuild({ status: 'live' });
+    expect(detectIntent('build me a portfolio site', { latestBuild: latest })).toBe('new-build');
+  });
+  it('defaults to a new build with no context', () => {
+    expect(detectIntent('a chama tracker app', {})).toBe('new-build');
+  });
+});
+
+describe('chat history helpers', () => {
+  it('trims to the newest messages only', () => {
+    const msgs = Array.from({ length: AGENT_CHAT_MAX_MESSAGES + 10 }, (_, i) =>
+      newMessage('user', `m${i}`),
+    );
+    const trimmed = trimMessages(msgs);
+    expect(trimmed).toHaveLength(AGENT_CHAT_MAX_MESSAGES);
+    expect(trimmed[0].text).toBe('m10');
+  });
+  it('parses stored history defensively', () => {
+    expect(parseChatMessages(null)).toEqual([]);
+    expect(parseChatMessages([{ role: 'user', text: 'hi' }])).toHaveLength(1);
+    expect(parseChatMessages([{ role: 'agent' }])).toHaveLength(0);
+    expect(parseChatMessages('junk')).toEqual([]);
+  });
+  it('keeps quick prompts short and buildable', () => {
+    expect(QUICK_PROMPTS.length).toBeGreaterThanOrEqual(4);
+    for (const q of QUICK_PROMPTS) expect(q.prompt.length).toBeGreaterThanOrEqual(8);
+  });
+  it('help text states the honest limits', () => {
+    expect(AGENT_HELP_TEXT).toContain('never invent a link');
+  });
+});
+
+describe('parseAgentTestReport', () => {
+  it('parses endpoint checks with pass counts', () => {
+    const r = parseAgentTestReport({
+      ok: false,
+      results: [
+        { name: 'GET /', ok: true, detail: '200' },
+        { name: 'POST /api/orders', ok: false, detail: '500' },
+      ],
+      testedAt: '2026-12-11T00:00:00.000Z',
+    });
+    expect(r?.ok).toBe(false);
+    expect(r?.results.filter((x) => x.ok)).toHaveLength(1);
+    expect(r?.results[1].name).toBe('POST /api/orders');
+  });
+  it('returns null for a missing report', () => {
+    expect(parseAgentTestReport(null)).toBeNull();
+    expect(parseAgentTestReport({ ok: true })).toBeNull();
+  });
+});
