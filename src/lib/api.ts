@@ -433,6 +433,8 @@ export class BeraHostClient {
   readonly baseUrl: string;
   private apiKey: string | undefined;
   private doFetch: typeof fetch;
+  /** Called on any 401 from an authenticated call (key revoked/expired). */
+  onUnauthorized?: () => void;
 
   constructor(opts: ClientOptions) {
     this.baseUrl = apiBaseUrl(opts.hostUrl);
@@ -477,6 +479,11 @@ export class BeraHostClient {
       const msg =
         (isRecord(body) && typeof body.error === 'string' && body.error) ||
         `Request failed (${res.status})`;
+      // A 401 means the stored key is dead (revoked/expired): the session
+      // layer signs out and the gate sends the user back to the login
+      // screen. Auth screens use a transient client with no handler, so a
+      // wrong password there never triggers a sign-out.
+      if (res.status === 401) this.onUnauthorized?.();
       throw new ApiError(res.status, msg);
     }
     if (parse) {
@@ -533,6 +540,119 @@ export class BeraHostClient {
                 : [],
             }))
         : null,
+    );
+  }
+
+  // ---- Auth: email/password (v1.1.2) ----
+  /**
+   * POST /auth/register {email, password, displayName?} (auth.ts).
+   * 201 {user, message}. Password must be at least 6 characters (server
+   * rule — the error comes back verbatim). No session is created; call
+   * loginWithPassword right after to mint the app's API key.
+   */
+  registerAccount(body: {
+    email: string;
+    password: string;
+    displayName?: string;
+  }): Promise<{ user: AuthUser; message: string }> {
+    return this.post('/auth/register', body, (raw) => {
+      if (!isRecord(raw)) return null;
+      const user = parseAuthUser(raw.user);
+      if (!user) return null;
+      return { user, message: asString(raw.message) ?? 'Account created' };
+    });
+  }
+
+  /**
+   * POST /auth/login-key {email, password} (auth.ts) — the native-app
+   * login. Same credential check as web /auth/login (same 400/401
+   * messages), but instead of a session cookie it mints a customer API
+   * key ("BeraHost app", read + write scopes) and returns the raw key
+   * once. Each login mints a fresh key; older ones stay valid until
+   * revoked on the dashboard. Needs the platform redeploy that carries
+   * the endpoint — an older host answers 404.
+   */
+  loginWithPassword(body: {
+    email: string;
+    password: string;
+  }): Promise<{ user: AuthUser; apiKey: CreatedApiKey; message: string }> {
+    return this.post('/auth/login-key', body, (raw) => {
+      if (!isRecord(raw)) return null;
+      const user = parseAuthUser(raw.user);
+      const apiKey = parseCreatedApiKey(raw.apiKey);
+      if (!user || !apiKey) return null;
+      return { user, apiKey, message: asString(raw.message) ?? 'Login successful' };
+    });
+  }
+
+  /**
+   * POST /auth/otp/forgot-password {email} (auth.ts). Sends a reset OTP
+   * to the WhatsApp number saved on the account. The reply is deliberately
+   * ambiguous when no account/phone exists — shown verbatim. 503 when the
+   * platform WhatsApp sender is not connected.
+   */
+  requestPasswordResetOtp(email: string): Promise<{ message: string }> {
+    return this.post('/auth/otp/forgot-password', { email }, (raw) =>
+      isRecord(raw) && typeof raw.message === 'string'
+        ? { message: raw.message }
+        : { message: 'If an account with that email exists, an OTP has been sent.' },
+    );
+  }
+
+  /** POST /auth/otp/reset-password {email, otp, newPassword} (auth.ts). */
+  resetPasswordWithOtp(body: {
+    email: string;
+    otp: string;
+    newPassword: string;
+  }): Promise<{ message: string }> {
+    return this.post('/auth/otp/reset-password', body, (raw) =>
+      isRecord(raw) && typeof raw.message === 'string'
+        ? { message: raw.message }
+        : { message: 'Password reset' },
+    );
+  }
+
+  /**
+   * GET /auth/me (auth.ts) — session or API key with read scope (widened
+   * in v1.1.2; was session-only). Used to show who is signed in and to
+   * confirm the stored key is still valid.
+   */
+  getMe(): Promise<AuthUser> {
+    return this.get('/auth/me', parseAuthUser);
+  }
+
+  /**
+   * PUT /auth/profile {displayName?, phone?} (auth.ts) — session or API
+   * key with write scope (widened in v1.1.2; was session-only). Avatar
+   * changes stay website-only (no image picker in the app).
+   */
+  updateProfile(body: { displayName?: string | null; phone?: string | null }): Promise<{
+    user: AuthUser;
+    message: string;
+  }> {
+    return this.request<{ user: AuthUser; message: string }>(
+      '/auth/profile',
+      { method: 'PUT', body: JSON.stringify(body) },
+      (raw) => {
+        if (!isRecord(raw)) return null;
+        const user = parseAuthUser(raw.user);
+        if (!user) return null;
+        return { user, message: asString(raw.message) ?? 'Profile updated' };
+      },
+    );
+  }
+
+  /**
+   * POST /auth/change-password {currentPassword, newPassword} (auth.ts) —
+   * session or API key with write scope (widened in v1.1.2).
+   */
+  changePassword(body: { currentPassword: string; newPassword: string }): Promise<{
+    message: string;
+  }> {
+    return this.post('/auth/change-password', body, (raw) =>
+      isRecord(raw) && typeof raw.message === 'string'
+        ? { message: raw.message }
+        : { message: 'Password changed' },
     );
   }
 
@@ -1084,6 +1204,20 @@ export class BeraHostClient {
   }
 
   /**
+   * POST /referrals/rewards/:id/claim (referrals.ts) — session or API key
+   * with write scope (widened in v1.1.2; was session-only). Claims only
+   * the caller's own rewards; 409 "Reward unavailable" / "Would
+   * downgrade active plan" come back verbatim.
+   */
+  claimReferralReward(id: number): Promise<{ plan: string; expiresAt: string | null }> {
+    return this.post(`/referrals/rewards/${id}/claim`, undefined, (raw) =>
+      isRecord(raw)
+        ? { plan: asString(raw.plan) ?? '', expiresAt: asString(raw.expiresAt) }
+        : null,
+    );
+  }
+
+  /**
    * POST /redeem-codes/redeem {code} (referrals.ts) — API-key
    * accessible (write scope) since platform 0e4fa80. Validates AND
    * applies in one call: the grant is transactional and idempotent per
@@ -1146,6 +1280,15 @@ export class BeraHostClient {
         ? raw.map(parseLeaderboardEntry).filter((e): e is LeaderboardEntry => e !== null)
         : null,
     );
+  }
+
+  /**
+   * GET /leaderboard/my-score (leaderboard.ts) — session or API key with
+   * read scope (fixed in v1.1.2; the route previously had no auth
+   * middleware at all, so it always answered 401).
+   */
+  getMyLeaderboardScore(): Promise<MyLeaderboardScore> {
+    return this.get('/leaderboard/my-score', parseMyLeaderboardScore);
   }
 
   // ---- Marketplace (read/write scope) ----
@@ -1547,6 +1690,66 @@ export function parseLeaderboardEntry(raw: unknown): LeaderboardEntry | null {
   };
 }
 
+export interface MyLeaderboardScore {
+  totalDeployments: number;
+  runningBots: number;
+  totalRestarts: number;
+  healthScore: number;
+}
+
+export function parseMyLeaderboardScore(raw: unknown): MyLeaderboardScore | null {
+  if (!isRecord(raw)) return null;
+  return {
+    totalDeployments: asNumber(raw.totalDeployments) ?? 0,
+    runningBots: asNumber(raw.runningBots) ?? 0,
+    totalRestarts: asNumber(raw.totalRestarts) ?? 0,
+    healthScore: asNumber(raw.healthScore) ?? 0,
+  };
+}
+
+/** Signed-in user — auth.ts serializeUser(). */
+export interface AuthUser {
+  id: number;
+  email: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  phone: string | null;
+  isVerified: boolean;
+  isBanned: boolean;
+  isAdmin: boolean;
+  referralCode: string | null;
+  subscriptionPlan: string;
+  subscriptionExpiresAt: string | null;
+  githubConnected: boolean;
+  githubLogin: string | null;
+  googleConnected: boolean;
+  createdAt: string;
+}
+
+export function parseAuthUser(raw: unknown): AuthUser | null {
+  if (!isRecord(raw)) return null;
+  const id = asNumber(raw.id);
+  const email = asString(raw.email);
+  if (id === null || email === null) return null;
+  return {
+    id,
+    email,
+    displayName: asString(raw.displayName),
+    avatarUrl: asString(raw.avatarUrl),
+    phone: asString(raw.phone),
+    isVerified: raw.isVerified === true,
+    isBanned: raw.isBanned === true,
+    isAdmin: raw.isAdmin === true,
+    referralCode: asString(raw.referralCode),
+    subscriptionPlan: asString(raw.subscriptionPlan) ?? 'free',
+    subscriptionExpiresAt: asString(raw.subscriptionExpiresAt),
+    githubConnected: raw.githubConnected === true,
+    githubLogin: asString(raw.githubLogin),
+    googleConnected: raw.googleConnected === true,
+    createdAt: asString(raw.createdAt) ?? '',
+  };
+}
+
 export interface MarketplaceSubmission {
   id: number;
   name: string;
@@ -1641,6 +1844,27 @@ export function parseDomainOrder(raw: unknown): DomainOrder | null {
   };
 }
 
+/** Endpoint test report — agentTest.ts TestReport. */
+export interface AgentTestReport {
+  ok: boolean;
+  results: { name: string; ok: boolean; detail: string; status: number | null }[];
+  testedAt: string | null;
+}
+
+export function parseAgentTestReport(raw: unknown): AgentTestReport | null {
+  if (!isRecord(raw) || !Array.isArray(raw.results)) return null;
+  return {
+    ok: raw.ok === true,
+    results: raw.results.filter(isRecord).map((r) => ({
+      name: asString(r.name) ?? 'check',
+      ok: r.ok === true,
+      detail: asString(r.detail) ?? '',
+      status: asNumber(r.status),
+    })),
+    testedAt: asString(raw.testedAt),
+  };
+}
+
 /** Agent Bera build — agentBera.ts serialize(): env VALUES never returned, only keys. */
 export interface AgentBuild {
   id: number;
@@ -1650,8 +1874,13 @@ export interface AgentBuild {
   error: string | null;
   plan: string | null;
   envVarKeys: string[];
-  testResults: unknown;
-  liveCheck: { url?: string | null; ok?: boolean; status?: number | null } | null;
+  testResults: AgentTestReport | null;
+  liveCheck: {
+    url?: string | null;
+    ok?: boolean;
+    status?: number | null;
+    checks?: { name: string; ok: boolean; detail: string }[];
+  } | null;
   buildLog: string | null;
   parentId: number | null;
   builtinDb: boolean;
@@ -1683,6 +1912,13 @@ export function parseAgentBuild(raw: unknown): AgentBuild | null {
         url: asString(raw.liveCheck.url),
         ok: typeof raw.liveCheck.ok === 'boolean' ? raw.liveCheck.ok : undefined,
         status: asNumber(raw.liveCheck.status),
+        checks: Array.isArray(raw.liveCheck.checks)
+          ? raw.liveCheck.checks.filter(isRecord).map((c) => ({
+              name: asString(c.name) ?? 'check',
+              ok: c.ok === true,
+              detail: asString(c.detail) ?? '',
+            }))
+          : undefined,
       }
     : null;
   return {
@@ -1695,7 +1931,7 @@ export function parseAgentBuild(raw: unknown): AgentBuild | null {
     envVarKeys: Array.isArray(raw.envVarKeys)
       ? raw.envVarKeys.filter((k): k is string => typeof k === 'string')
       : [],
-    testResults: raw.testResults ?? null,
+    testResults: parseAgentTestReport(raw.testResults),
     liveCheck,
     buildLog: asString(raw.buildLog),
     parentId: asNumber(raw.parentId),

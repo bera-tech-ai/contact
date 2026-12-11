@@ -4,21 +4,27 @@ import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { EmptyState } from '../../src/components/EmptyState';
 import { ErrCard } from '../../src/components/kit';
 import { shared } from '../../src/components/styles';
-import { ApiError, type LeaderboardEntry } from '../../src/lib/api';
+import { ApiError, type LeaderboardEntry, type MyLeaderboardScore } from '../../src/lib/api';
 import { colors } from '../../src/lib/theme';
 import { useSession } from '../../src/state/session';
 
-/** Leaderboard — GET /leaderboard is public (leaderboard.ts:7). */
+/** Leaderboard — GET /leaderboard is public (leaderboard.ts:7); my-score accepts an API key. */
 export default function LeaderboardScreen() {
   const { client } = useSession();
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [mine, setMine] = useState<MyLeaderboardScore | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setEntries(await client.listLeaderboard());
+      const [list, score] = await Promise.all([
+        client.listLeaderboard(),
+        client.getMyLeaderboardScore().catch(() => null),
+      ]);
+      setEntries(list);
+      setMine(score);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load the leaderboard.');
     } finally {
@@ -47,6 +53,16 @@ export default function LeaderboardScreen() {
               and score as returned by the API.
             </Text>
             {error ? <ErrCard message={error} onRetry={load} /> : null}
+            {mine ? (
+              <View style={[shared.card, { marginTop: 12 }]}>
+                <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>Your score</Text>
+                <Text style={[shared.mutedText, { marginTop: 4 }]}>
+                  {mine.totalDeployments} deployment{mine.totalDeployments === 1 ? '' : 's'} ·{' '}
+                  {mine.runningBots} running · {mine.totalRestarts} restart
+                  {mine.totalRestarts === 1 ? '' : 's'} · health {mine.healthScore}
+                </Text>
+              </View>
+            ) : null}
             {loading ? <ActivityIndicator color={colors.red} size="large" style={{ marginTop: 40 }} /> : null}
           </View>
         }

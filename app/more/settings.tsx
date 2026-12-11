@@ -1,17 +1,76 @@
 import * as Linking from 'expo-linking';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { NoteCard } from '../../src/components/kit';
+import { Field, NoteCard } from '../../src/components/kit';
 import { shared } from '../../src/components/styles';
+import { ApiError } from '../../src/lib/api';
+import { validateDisplayName, validatePassword } from '../../src/lib/authValidation';
 import { useSession } from '../../src/state/session';
 
 /**
- * Settings — honest limitation screen. Profile name, password, and photo
- * changes are session-only endpoints (auth.ts / settings page) with no
- * API-key equivalent, so the app states that plainly and links out.
+ * Settings — profile name/phone and password changes work in the app
+ * since v1.1.2 (PUT /auth/profile and POST /auth/change-password accept
+ * an API key with write scope). The profile photo stays website-only:
+ * POST /auth/upload-avatar is session-only and the app has no image
+ * picker. Register / log in are on the login screens now.
  */
 export default function SettingsScreen() {
-  const { hostUrl } = useSession();
+  const { hostUrl, client, user } = useSession();
+  const [name, setName] = useState(user?.displayName ?? '');
+  const [phone, setPhone] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function saveProfile() {
+    const local = validateDisplayName(name);
+    if (local) {
+      setError(local);
+      return;
+    }
+    setBusy('profile');
+    setError(null);
+    setNote(null);
+    try {
+      const r = await client.updateProfile({
+        displayName: name.trim() || null,
+        phone: phone.trim() || undefined,
+      });
+      setNote(r.message);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not save the profile.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function changePw() {
+    const local = validatePassword(newPassword);
+    if (local) {
+      setError(local);
+      return;
+    }
+    if (!currentPassword) {
+      setError('Enter your current password.');
+      return;
+    }
+    setBusy('password');
+    setError(null);
+    setNote(null);
+    try {
+      const r = await client.changePassword({ currentPassword, newPassword });
+      setNote(r.message);
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not change the password.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <ScrollView style={shared.screen} contentContainerStyle={shared.scroll}>
       <Text style={shared.heading}>Settings</Text>
@@ -19,25 +78,85 @@ export default function SettingsScreen() {
         What this app can and cannot change about your account.
       </Text>
 
-      <NoteCard text="Profile, password, and photo changes need the BeraHost website. Those endpoints are session-only — there is no API-key equivalent, so this app does not pretend to offer them." />
+      {user ? (
+        <Text style={[shared.mutedText, { marginTop: 8 }]}>Signed in as {user.email}.</Text>
+      ) : (
+        <NoteCard text="You signed in with a manually pasted API key, so no account is attached here. Profile and password changes need an account — log in with email and password instead." />
+      )}
+
+      <Text style={[shared.sectionTitle]}>Profile</Text>
+      <Field
+        label="Display name"
+        value={name}
+        onChangeText={(t) => {
+          setName(t);
+          setError(null);
+        }}
+        placeholder="Your name"
+        autoCapitalize="words"
+      />
+      <Field
+        label="Phone (WhatsApp number for password resets)"
+        value={phone}
+        onChangeText={(t) => {
+          setPhone(t);
+          setError(null);
+        }}
+        placeholder="e.g. 2547..."
+        keyboardType="phone-pad"
+      />
+      <Pressable
+        onPress={saveProfile}
+        disabled={busy !== null || !user}
+        style={[shared.primaryButton, { marginTop: 16, opacity: busy !== null || !user ? 0.6 : 1 }]}
+      >
+        <Text style={shared.primaryButtonText}>{busy === 'profile' ? 'Saving…' : 'Save profile'}</Text>
+      </Pressable>
+
+      <Text style={[shared.sectionTitle]}>Change password</Text>
+      <Field
+        label="Current password"
+        value={currentPassword}
+        onChangeText={(t) => {
+          setCurrentPassword(t);
+          setError(null);
+        }}
+        placeholder="Current password"
+        secure
+        autoCapitalize="none"
+      />
+      <Field
+        label="New password"
+        value={newPassword}
+        onChangeText={(t) => {
+          setNewPassword(t);
+          setError(null);
+        }}
+        placeholder="At least 6 characters"
+        secure
+        autoCapitalize="none"
+      />
+      <Pressable
+        onPress={changePw}
+        disabled={busy !== null || !user}
+        style={[shared.primaryButton, { marginTop: 16, opacity: busy !== null || !user ? 0.6 : 1 }]}
+      >
+        <Text style={shared.primaryButtonText}>{busy === 'password' ? 'Changing…' : 'Change password'}</Text>
+      </Pressable>
+
+      {note ? <NoteCard text={note} /> : null}
+      {error ? (
+        <View style={{ marginTop: 16 }}>
+          <Text style={shared.errorText}>{error}</Text>
+        </View>
+      ) : null}
 
       <View style={[shared.card, { marginTop: 16 }]}>
         <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>
           Available only on the website
         </Text>
         <Text style={[shared.mutedText, { marginTop: 8 }]}>
-          • Change profile name{'\n'}• Change password{'\n'}• Change profile photo{'\n'}•
-          Register / log in (the app signs in with an API key only)
-        </Text>
-      </View>
-
-      <View style={[shared.card, { marginTop: 16 }]}>
-        <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>
-          Available in this app
-        </Text>
-        <Text style={[shared.mutedText, { marginTop: 8 }]}>
-          • Switch host (Profile tab){'\n'}• API keys (More → API Keys){'\n'}• Sign out — clears
-          the stored API key (Profile tab)
+          • Change profile photo{'\n'}• Admin pages
         </Text>
       </View>
 
